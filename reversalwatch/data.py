@@ -13,7 +13,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 TICKERS = ('NVDA', 'AMD', 'AVGO', 'MSFT', 'GOOG', 'AMZN', 'META', 'AAPL', 'TSLA', 'INTC')
-HORIZONS = (10, 20, 30, 60)
+HORIZONS = (30,)
 FEATURES = ('mom5', 'mom20', 'mom60', 'volume_ratio', 'volatility20',
             'ma_gap20', 'spy_mom20', 'qqq_mom20', 'vix', 'vix_change5')
 STOCK_FEATURES = FEATURES[:6]
@@ -154,7 +154,7 @@ def input_inventory(source: Path | None = None) -> dict:
     source = source or ROOT/'data'/'raw'
     files = sorted((* (source/'stocks').glob('*.csv'), *(source/'benchmarks').glob('*.csv'),
                     *(source/'market').glob('*.csv')))
-    return {'inputs': [{'path': str(p.relative_to(ROOT)),
+    return {'inputs': [{'path': p.relative_to(ROOT).as_posix(),
                         'sha256': hashlib.sha256(p.read_bytes()).hexdigest(),
                         'bytes': p.stat().st_size} for p in files]}
 

@@ -1,55 +1,39 @@
 # ReversalWatch — Computed Results
 
-*Automatically generated from the project's experiment CSVs. Do not edit the figures manually.*
+*Automatically generated from experiment tables. Rebuild with `run.py figures` or `run.py verify --full`.*
 
-## Study overview
+## Study
 
-- **Data:** 10 technology stocks, 10 market features.
-- **Reversal:** A stock moves at least 5% in the previous 20 trading days, then moves at least 8% in the opposite direction within the forecast window.
-- **Time split:** Training 2018–2022; validation 2023–2024; held-out testing 2025–2026. Forward-label windows crossing split boundaries are excluded.
-- **Results below:** 30-trading-day forecasts. Other horizons (10, 20, 60 days) are available in the CSV tables.
+- Ten technology stocks; 30-trading-day predictions after a qualifying 5% prior 20-day trend.
+- An event is an 8% or greater move against that trend within 30 sessions.
+- Training: 2018–2022; validation: 2023–2024; held-out test: 2025–2026.
+- Models: Logistic Regression and Random Forest. Both directions are evaluated separately.
 
-## Experiment 1 — Predicting reversals
+## Experiment 1 — Comparing models
 
-| Direction | Model | Events / Test n | AP | Baseline | F1 | Precision | Recall | False positives |
+| Direction | Model | Events / Test n | Average precision | Event-rate baseline | F1 | Precision | Recall | False positives |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Up | Logistic Regression | 627 / 1133 | 0.763 | 0.553 | 0.710 | 0.554 | 0.989 | 499 |
 | Up | Random Forest | 627 / 1133 | 0.734 | 0.553 | 0.713 | 0.553 | 1.000 | 506 |
 | Down | Logistic Regression | 628 / 1611 | 0.523 | 0.390 | 0.574 | 0.485 | 0.704 | 470 |
 | Down | Random Forest | 628 / 1611 | 0.515 | 0.390 | 0.558 | 0.393 | 0.963 | 934 |
 
-**Reading the table:** AP measures how well the model *ranks* reversal events; it is not the percentage of correct predictions. Baseline is the observed event rate. Precision describes how often a reversal warning was correct; recall describes how many actual reversals were detected. False positives are incorrect warnings.
+Average precision (AP) describes how well predictions rank actual reversals, not the percent correct. The baseline is the fraction of eligible observations that reversed. False positives are incorrect warnings.
 
-## Experiment 2 — Effect of input features
+## Experiment 2 — Stock versus broader market inputs
 
-| Direction | Model | Stock only AP | + SPY/QQQ AP | + VIX AP | PCA (5 components) AP |
-|---|---|---:|---:|---:|---:|
-| Up | Logistic Regression | 0.741 | 0.731 | 0.763 | 0.703 |
-| Up | Random Forest | 0.708 | 0.717 | 0.734 | 0.670 |
-| Down | Logistic Regression | 0.500 | 0.520 | 0.523 | 0.522 |
-| Down | Random Forest | 0.507 | 0.542 | 0.515 | 0.500 |
+| Direction | Model | Stock-only AP | Stock + market AP |
+|---|---|---:|---:|
+| Up | Logistic Regression | 0.741 | 0.763 |
+| Up | Random Forest | 0.708 | 0.734 |
+| Down | Logistic Regression | 0.500 | 0.523 |
+| Down | Random Forest | 0.507 | 0.515 |
 
-**Reading the table:** The first three columns add broader market data to stock-only features. PCA compresses ten features into five components. Higher AP is better, but adding features or applying PCA does not guarantee an improvement. K-Means results are descriptive, not supervised reversal predictions.
+Stock-only uses six stock price/volume features. Stock + market uses those six plus SPY, QQQ and VIX indicators. Both use the same dated observations.
 
-## Experiment 3 — Generalization across time
+## Reproducing the results
 
-| Direction | Model | Train AP | Validation AP | Test AP | Train–validation gap |
-|---|---|---:|---:|---:|---:|
-| Down | Logistic Regression | 0.489 | 0.391 | 0.523 | 0.098 |
-| Up | Logistic Regression | 0.728 | 0.799 | 0.763 | -0.071 |
-| Down | Random Forest | 0.798 | 0.350 | 0.515 | 0.448 |
-| Up | Random Forest | 0.895 | 0.755 | 0.734 | 0.140 |
+From the project folder, run `.venv/bin/python run.py verify --full` on Linux/macOS, or `& .\.venv\Scripts\python.exe run.py verify --full` in Windows PowerShell.
 
-**Reading the table:** A large positive train–validation gap may indicate overfitting, although changes in market conditions and event rates also affect AP. The test period was not used to select models or thresholds.
-
-## Reproduce and inspect
-
-From the project directory, after completing setup:
-
-```bash
-.venv/bin/python run.py verify --full
-```
-
-On Windows PowerShell, run `& .\.venv\Scripts\python.exe run.py verify --full` instead.
-
-Full metrics: `outputs/tables/`. Charts: `outputs/figures/`. This file summarizes historical, overlapping stock-date observations—not independent trades or evidence of profitable trading.
+Full metric tables: `outputs/tables/`. Figures: `outputs/figures/`.
+These historical, overlapping stock-date observations do not represent independent trades or trading profits.

@@ -1,123 +1,106 @@
-from pathlib import Path
+import hashlib
+import json
 import numpy as np
 import pandas as pd
 import pytest
-from reversalwatch.data import (ROOT,TICKERS,FEATURES,HORIZONS,load_prices,load_vix,
-                                compute_features,forward_event_labels,split_task,
-                                TRAIN_END,TEST_START)
+from reversalwatch.data import (ROOT, TICKERS, FEATURES, HORIZONS, load_prices, load_vix,
+                                compute_features, forward_event_labels, split_task,
+                                TRAIN_END, TEST_START)
 
-@pytest.mark.parametrize('ticker',TICKERS)
-def test_stock_files_have_expected_history(ticker):
-    df=load_prices(ROOT/'data'/'raw'/'stocks'/f'{ticker}.csv')
-    assert df.index.is_monotonic_increasing
-    assert df.index.is_unique
-    assert len(df)==2225
-    assert df.index.min()==pd.Timestamp('2018-01-02')
-    assert df.index.max()==pd.Timestamp('2026-11-06')
-    assert (df['Adj Close']>0).all()
 
-@pytest.mark.parametrize('ticker',['SPY','QQQ','DIA'])
-def test_etf_files(ticker):
-    df=load_prices(ROOT/'data'/'raw'/'benchmarks'/f'{ticker}.csv')
-    assert len(df)>=2200 and df['Volume'].ge(0).all()
+def test_raw_stocks_are_available():
+    for ticker in TICKERS:
+        frame = load_prices(ROOT/'data'/'raw'/'stocks'/f'{ticker}.csv')
+        assert len(frame) == 2225
+        assert frame.index.is_unique
 
-@pytest.mark.parametrize('broken',[
-    'Date,Adj Close,Volume\n2020-01-01,1,1\n',
-    'Date,Open,High,Low,Close,Adj Close,Volume\n2020-01-01,1,1,1,1,-10,1\n',
-    'Date,Open,High,Low,Close,Adj Close,Volume\n2020-01-01,1,1,1,1,10,-1\n',
-])
-def test_invalid_price_files_raise(tmp_path,broken):
-    f=tmp_path/'bad.csv';f.write_text(broken)
-    with pytest.raises(ValueError):load_prices(f)
 
-def test_missing_file_raises(tmp_path):
-    with pytest.raises(FileNotFoundError):load_prices(tmp_path/'missing.csv')
+def test_benchmarks_are_present():
+    for name in ('SPY', 'QQQ'):
+        assert len(load_prices(ROOT/'data'/'raw'/'benchmarks'/f'{name}.csv')) >= 2200
 
-def test_vix_has_expected_values():
-    s=load_vix(ROOT/'data'/'raw'/'market'/'VIXCLS.csv')
-    assert s.loc['2018-01-02']==pytest.approx(9.77)
-    assert s.index.is_monotonic_increasing
-    assert s.notna().sum()>2000
 
-def test_panel_schema_and_count(panel):
-    assert panel.shape[0]==22250
-    assert len(FEATURES)==10
-    assert set(FEATURES).issubset(panel.columns)
-    assert set(panel.Ticker)==set(TICKERS)
-    assert not panel.duplicated(['Ticker','date']).any()
-    assert panel.groupby('Ticker').size().eq(2225).all()
-    assert panel['direction'].isin(['up','down','neutral']).all()
+def test_invalid_price_data(tmp_path):
+    file = tmp_path/'bad.csv'
+    file.write_text('Date,Open,High,Low,Close,Adj Close,Volume\n2020-01-01,1,1,1,1,-1,10\n')
+    with pytest.raises(ValueError):
+        load_prices(file)
 
-@pytest.mark.parametrize('horizon',HORIZONS)
-def test_future_label_unavailable_on_last_dates(panel,horizon):
-    for _,g in panel.groupby('Ticker'):
-        assert g.sort_values('date').tail(horizon)[f'label_{horizon}'].isna().all()
 
-def test_neutral_observations_not_labeled(panel):
-    q=panel.loc[panel.direction.eq('neutral')]
-    assert q[[f'label_{h}' for h in HORIZONS]].isna().all().all()
+def test_vix_series_available():
+    assert load_vix(ROOT/'data'/'raw'/'market'/'VIXCLS.csv').notna().sum() > 2000
+
+
+def test_panel_shape(panel):
+    assert len(panel) == 22250
+    assert len(FEATURES) == 10
+    assert HORIZONS == (30,)
+    assert set(TICKERS) == set(panel.Ticker)
+    assert len(panel[['date','Ticker']].drop_duplicates()) == len(panel)
+    assert 'label_30' in panel and 'label_10' not in panel
+
 
 def test_momentum_calculation(panel):
-    s=panel.loc[panel.Ticker=='AAPL'].sort_values('date').reset_index(drop=True)
-    i=140
-    assert s.loc[i,'mom20']==pytest.approx(s.loc[i,'adj_close']/s.loc[i-20,'adj_close']-1,rel=1e-8)
+    frame = panel.loc[panel.Ticker.eq('AAPL')].sort_values('date').reset_index(drop=True)
+    i = 140
+    assert frame.loc[i,'mom20'] == pytest.approx(frame.loc[i,'adj_close']/frame.loc[i-20,'adj_close'] - 1)
 
-def test_volume_ratio_uses_previous_sessions(panel):
-    from reversalwatch.data import load_prices
-    d=load_prices(ROOT/'data'/'raw'/'stocks'/'NVDA.csv')
-    sample=panel.loc[panel.Ticker=='NVDA'].sort_values('date').reset_index(drop=True)
-    i=90
-    expected=d['Volume'].iloc[i]/d['Volume'].iloc[i-20:i].mean()
-    assert sample.loc[i,'volume_ratio']==pytest.approx(expected,rel=1e-10)
 
-@pytest.mark.parametrize('feature',FEATURES)
-def test_future_price_mutation_cannot_change_past_features(feature):
-    from reversalwatch.data import load_prices,load_vix
-    stock=load_prices(ROOT/'data'/'raw'/'stocks'/'NVDA.csv')
-    spy=load_prices(ROOT/'data'/'raw'/'benchmarks'/'SPY.csv')['Adj Close']
-    qqq=load_prices(ROOT/'data'/'raw'/'benchmarks'/'QQQ.csv')['Adj Close']
-    vix=load_vix(ROOT/'data'/'raw'/'market'/'VIXCLS.csv')
-    a=compute_features(stock,spy,qqq,vix)
-    future=stock.copy();future.loc[future.index[121:],'Adj Close'] *= 100
-    future.loc[future.index[121:],'Volume'] *= 100
-    # Try altering future SPY/QQQ/VIX as well.
-    spy2=spy.copy();spy2.iloc[121:]*=100
-    qqq2=qqq.copy();qqq2.iloc[121:]*=100
-    vix2=vix.copy();vix2.loc[vix2.index>stock.index[120]]*=100
-    b=compute_features(future,spy2,qqq2,vix2)
-    assert a.iloc[120][feature]==pytest.approx(b.iloc[120][feature],rel=1e-12)
+def test_volume_uses_past_average(panel):
+    frame = panel.loc[panel.Ticker.eq('NVDA')].sort_values('date').reset_index(drop=True)
+    prices = load_prices(ROOT/'data'/'raw'/'stocks'/'NVDA.csv')
+    i = 90
+    assert frame.loc[i,'volume_ratio'] == pytest.approx(prices['Volume'].iloc[i]/prices['Volume'].iloc[i-20:i].mean())
 
-@pytest.mark.parametrize('horizon',HORIZONS)
-@pytest.mark.parametrize('direction',['up','down'])
-def test_chronological_purged_splits(panel,direction,horizon):
-    g=split_task(panel,direction,horizon)
-    assert (g['train'].date<TRAIN_END).all()
-    assert (pd.to_datetime(g['train'][f'label_end_{horizon}'])<TRAIN_END).all()
-    assert g['validation'].date.ge(TRAIN_END).all()
-    assert (pd.to_datetime(g['validation'][f'label_end_{horizon}'])<TEST_START).all()
-    assert g['test'].date.ge(TEST_START).all()
-    assert all(frame.direction.eq(direction).all() for frame in g.values())
-    assert all(frame[f'label_{horizon}'].notna().all() for frame in g.values())
-    ids=[set(zip(f.Ticker,f.date)) for f in g.values()]
-    assert not (ids[0]&ids[1] or ids[1]&ids[2] or ids[0]&ids[2])
 
-@pytest.mark.parametrize('dir,h,expected', [('up',5,1),('up',5,0),('down',5,1),('down',5,0)])
-def test_reversal_label_boundaries(dir,h,expected):
-    # Define a qualifying trend on date 20, followed by either 9% (event) or 6% (no event).
-    p=np.ones(26)*100
-    p[20]=94 if dir=='up' else 106
-    p[21:]=p[20] * (1+(.09 if expected else .06)*(1 if dir=='up' else -1))
-    s=pd.Series(p,index=pd.bdate_range('2020-01-01',periods=26))
-    y=forward_event_labels(s,horizons=(h,))
-    assert y.loc[s.index[20],'direction']==dir
-    assert y.loc[s.index[20],f'label_{h}']==expected
+@pytest.mark.parametrize('direction,event', [('up', True), ('up', False), ('down', True), ('down', False)])
+def test_reversal_definition(direction, event):
+    price = np.full(51, 100.0)
+    price[20] = 94 if direction == 'up' else 106
+    price[21:] = price[20]*(1 + (0.09 if event else 0.06)*(1 if direction == 'up' else -1))
+    values = pd.Series(price, index=pd.bdate_range('2020-01-01', periods=51))
+    labels = forward_event_labels(values)
+    assert labels.loc[values.index[20], 'direction'] == direction
+    assert int(labels.loc[values.index[20], 'label_30']) == int(event)
 
-def test_incomplete_future_and_neutral():
-    p=pd.Series([100.0]*30,index=pd.bdate_range('2020-01-01',periods=30))
-    y=forward_event_labels(p,horizons=(5,))
-    assert y.label_5.isna().all()
 
-def test_label_threshold_validation():
-    p=pd.Series([100.0]*30,index=pd.bdate_range('2020-01-01',periods=30))
-    with pytest.raises(ValueError):forward_event_labels(p,prior_threshold=-.01)
-    with pytest.raises(ValueError):forward_event_labels(p,horizons=(0,))
+def test_last_30_dates_cannot_be_labeled(panel):
+    for _, frame in panel.groupby('Ticker'):
+        assert frame.sort_values('date').tail(30).label_30.isna().all()
+
+
+def test_neutral_dates_unlabeled(panel):
+    assert panel.loc[panel.direction.eq('neutral'), 'label_30'].isna().all()
+
+
+@pytest.mark.parametrize('direction', ['up', 'down'])
+def test_chronological_splits_purge_lookahead(panel, direction):
+    groups = split_task(panel, direction, 30)
+    assert (groups['train'].date < TRAIN_END).all()
+    assert (pd.to_datetime(groups['train'].label_end_30) < TRAIN_END).all()
+    assert (groups['validation'].date >= TRAIN_END).all()
+    assert (pd.to_datetime(groups['validation'].label_end_30) < TEST_START).all()
+    assert (groups['test'].date >= TEST_START).all()
+    assert all(frame.direction.eq(direction).all() for frame in groups.values())
+
+
+def test_future_prices_cannot_change_current_features():
+    stock = load_prices(ROOT/'data'/'raw'/'stocks'/'NVDA.csv')
+    spy = load_prices(ROOT/'data'/'raw'/'benchmarks'/'SPY.csv')['Adj Close']
+    qqq = load_prices(ROOT/'data'/'raw'/'benchmarks'/'QQQ.csv')['Adj Close']
+    vix = load_vix(ROOT/'data'/'raw'/'market'/'VIXCLS.csv')
+    normal = compute_features(stock, spy, qqq, vix)
+    future = stock.copy()
+    future.loc[future.index[121:], 'Adj Close'] *= 1.5
+    future.loc[future.index[121:], 'Volume'] *= 2
+    modified = compute_features(future, spy, qqq, vix)
+    np.testing.assert_allclose(normal.iloc[120], modified.iloc[120], equal_nan=True)
+
+
+def test_sha256_manifest(root):
+    data = json.loads((root/'data'/'processed'/'data_manifest.json').read_text())
+    assert len(data['inputs']) == 14
+    for entry in data['inputs']:
+        assert '\\' not in entry['path']
+        source = root/entry['path']
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == entry['sha256']

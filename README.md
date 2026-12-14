@@ -2,9 +2,9 @@
 
 **Predicting stock-price reversals using public market data**
 
-ReversalWatch studies whether historical stock prices, trading volume, and public market indicators can help identify large price reversals in ten technology stocks. It compares **Logistic Regression** and **Random Forest**, uses **Principal Component Analysis (PCA)** to reduce features, and uses **K-Means** to group similar market observations.
+ReversalWatch studies whether historical stock prices, trading volume, and public market indicators can help identify large price reversals in ten technology stocks. It compares **Logistic Regression** and **Random Forest** and tests whether adding broader market information improves reversal predictions.
 
-The project has **three experiments**, **ten input features**, and **four prediction windows** (10, 20, 30, and 60 trading days). It runs entirely from a terminal and saves tables and charts to files. No website, API key, or database is needed.
+The project has **two experiments**, **ten input features**, and one **30-trading-day prediction window**. It runs entirely from a terminal and saves tables and charts to files. No website, API key, or database is needed.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Python does not need to be compiled. The setup scripts create an isolated `.venv
 
 ## Setup
 
-**Recommended: Use the UWB Linux machine / remote server.** The Linux steps below was successfully tested on the school server with Python 3.12.16. It rebuilt all three experiments and generated figures and passed all **104 automated tests**. The Windows and macOS instructions are available for local runs.
+**Recommended: Use the UWB Linux machine / remote server.** The Linux steps below was successfully tested on the school server with Python 3.12.16. It rebuilt both experiments and generated figures and passed all **37 automated tests**. The Windows and macOS instructions are available for local runs.
 
 Transfer and extract the project ZIP on the machine where you will run the program. Run project commands from the extracted folder containing `run.py` (not from its parent directory). 
 
@@ -44,7 +44,7 @@ Copy the ZIP or its extracted contents to the school server. Make sure `run.py`,
 <table>
   <tr>
     <td>
-      <img src="docs\screenshots\img1.png" alt="Linux setup output" width="200">
+      <img src="docs/screenshots/img1.png" alt="Linux setup output" width="200">
     </td>
   </tr>
 </table>
@@ -69,7 +69,7 @@ command -v python3.12
 
 If `python3 --version` returns `Python 3.15.2`, and `python3.12` returns `command not found`, move to **Step 3**. If `python3.12` already reports `Python 3.12.x`, **skip Step 3.** Do not use Python 3.15 to run the project.
 
-**3. Install Python 3.12 using [uv]** (https://docs.astral.sh/uv/getting-started/installation/). Paste the following command in terminal:
+**3. Install Python 3.12 using [uv](https://docs.astral.sh/uv/getting-started/installation/). Paste the following command in terminal:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -80,7 +80,7 @@ Expected: `everything's installed!`, usually with the `uv` executable placed in 
 <table>
   <tr>
     <td>
-      <img src="docs\screenshots\img2.png" alt="Linux setup output" width="600">
+      <img src="docs/screenshots/img2.png" alt="Linux setup output" width="600">
     </td>
   </tr>
 </table>
@@ -96,7 +96,7 @@ Expected: a message such as `Installed Python 3.12.16`.
 <table>
   <tr>
     <td>
-      <img src="docs\screenshots\img3.png" alt="Linux setup output" width="500">
+      <img src="docs/screenshots/img3.png" alt="Linux setup output" width="500">
     </td>
   </tr>
 </table>
@@ -113,7 +113,7 @@ Expected: `Python 3.12.x` and a path similar to `~/.local/bin/python3.12`. If `p
 <table>
   <tr>
     <td>
-      <img src="docs\screenshots\img4.png" alt="Linux setup output" width="400">
+      <img src="docs/screenshots/img4.png" alt="Linux setup output" width="400">
     </td>
   </tr>
 </table>
@@ -130,7 +130,7 @@ Many downloads will appear:
 <table>
   <tr>
     <td>
-      <img src="docs\screenshots\img5.png" alt="Linux setup output" width="500">
+      <img src="docs/screenshots/img5.png" alt="Linux setup output" width="500">
     </td>
   </tr>
 </table>
@@ -158,28 +158,22 @@ Python 3.12.x
 No broken requirements found.
 ```
 
-**6. Rebuild all experiments and run all automated tests.**
+**6. Rebuild both experiments and run all automated tests.**
 
 ```bash
 .venv/bin/python run.py verify --full
 ```
 
-This reconstructs the dataset from the included raw files, runs all three experiments, regenerates the figures and tables, audits the saved outputs, and runs pytest. There should be **21 figures** saved as **42 PNG/PDF files** and **104 passed tests**.
+This reconstructs the dataset from the included raw files, runs both experiments, regenerates the figures and tables, audits the saved outputs, and runs pytest. There should be **6 figures** saved as **12 PNG/PDF files**, with **37 passing tests**.
 
 The final lines should include:
 
 ```text
 Artifact audit PASSED
-104 passed in ...s
+37 passed in ...s
 FULL VERIFICATION PASSED.
 ```
-<table>
-  <tr>
-    <td>
-      <img src="docs\screenshots\img6.png" alt="Linux setup output" width="1000">
-    </td>
-  </tr>
-</table>
+
 
 The time will vary by machine. **`FULL VERIFICATION PASSED.`** is the confirmation that the complete reproduction succeeded.
 
@@ -187,10 +181,10 @@ The time will vary by machine. **`FULL VERIFICATION PASSED.`** is the confirmati
 
 ```bash
 ls outputs/figures/*.png | head
-xdg-open outputs/figures/exp1_ap_horizons.png
+xdg-open outputs/figures/exp1_model_comparison.png
 ```
 
-The first command lists saved PNG figures. Expand `outputs/figures/` in Explorer and open `exp1_ap_horizons.png` or `exp1_ap_horizons.pdf` directly. Figures are in `outputs/figures/`, tables in `outputs/tables/`, and the results summary in `outputs/reports/RESULTS_SUMMARY.md`.
+The first command lists saved PNG figures. Expand `outputs/figures/` in Explorer and open `exp1_model_comparison.png` or `exp1_model_comparison.pdf` directly. Figures are in `outputs/figures/`, tables in `outputs/tables/`, and the results summary in `outputs/reports/RESULTS_SUMMARY.md`.
 
 ---
 
@@ -242,7 +236,7 @@ Expected: `Artifact audit PASSED`, passing tests, and `FULL VERIFICATION PASSED.
 
 ```powershell
 Get-ChildItem .\outputs\figures\*.png | Select-Object -First 10 Name
-Invoke-Item .\outputs\figures\exp1_ap_horizons.png
+Invoke-Item .\outputs\figures\exp1_model_comparison.png
 ```
 
 Figures are saved in `outputs/figures/`; tables are in `outputs/tables/`.
@@ -297,7 +291,7 @@ Expected: `Artifact audit PASSED`, passing tests, and `FULL VERIFICATION PASSED.
 
 ```bash
 ls outputs/figures/*.png | head
-open outputs/figures/exp1_ap_horizons.png
+open outputs/figures/exp1_model_comparison.png
 ```
 
 ## Commands
@@ -323,7 +317,7 @@ The recommended method is to rebuild the entire project and run its automated te
 This command automatically:
 
 1. Reconstructs the processed dataset from the included original CSV files.
-2. Runs all three machine learning experiments.
+2. Runs both machine learning experiments.
 3. Trains and saves the required models.
 4. Regenerates the results tables and research figures.
 5. Checks that the expected output files were created.
@@ -333,7 +327,7 @@ A successful run ends with output similar to:
 
 ```text
 Artifact audit PASSED
-104 passed in ...s
+37 passed in ...s
 FULL VERIFICATION PASSED.
 ```
 
@@ -348,13 +342,12 @@ The following commands allow individual parts of the project to be reproduced wi
 | Rebuild all results without tests | `.venv/bin/python run.py all` | `& .\.venv\Scripts\python.exe run.py all` |
 | Reconstruct the processed dataset | `.venv/bin/python run.py data` | `& .\.venv\Scripts\python.exe run.py data` |
 | Experiment 1: Model comparison | `.venv/bin/python run.py exp1` | `& .\.venv\Scripts\python.exe run.py exp1` |
-| Experiment 2: Feature analysis, PCA, and K-Means | `.venv/bin/python run.py exp2` | `& .\.venv\Scripts\python.exe run.py exp2` |
-| Experiment 3: Overfitting and generalization | `.venv/bin/python run.py exp3` | `& .\.venv\Scripts\python.exe run.py exp3` |
+| Experiment 2: Stock-only vs. broader-market features | `.venv/bin/python run.py exp2` | `& .\.venv\Scripts\python.exe run.py exp2` |
 | Regenerate figures and results summary | `.venv/bin/python run.py figures` | `& .\.venv\Scripts\python.exe run.py figures` |
 | Run automated tests | `.venv/bin/python run.py verify` | `& .\.venv\Scripts\python.exe run.py verify` |
 | Display command help | `.venv/bin/python run.py --help` | `& .\.venv\Scripts\python.exe run.py --help` |
 
-**Important:** Individual experiments require the processed dataset to exist. Experiment 3 also depends on Experiment 1's results, and figure generation requires the experiment output tables. For a fresh installation, use `verify --full` to ensure every dependency is generated in the correct order.
+**Important:** Individual experiments require the processed dataset to exist, and figure generation requires the experiment output tables. For a fresh installation, use `verify --full` to ensure every dependency is generated in the correct order.
 
 ### Generated Results
 
@@ -364,12 +357,11 @@ All results are saved automatically to the following directories:
 |---|---|
 | `data/processed/` | Reconstructed dataset and related metadata |
 | `artifacts/models/` | Trained supervised learning models |
-| `artifacts/supplementary_models/` | PCA and K-Means models |
 | `outputs/tables/` | Experiment results, evaluation metrics, and predictions |
 | `outputs/figures/` | Generated research figures in PNG and PDF formats |
 | `outputs/reports/RESULTS_SUMMARY.md` | Automatically generated results summary |
 
-The complete pipeline produces **21 research figures**, each saved in PNG and PDF formats, alongside the experiment tables and saved models.
+The complete pipeline produces **6 research figures**, each saved in PNG and PDF formats, alongside the experiment tables and four saved models.
 
 To view a figure in VS Code, navigate to `outputs/figures/` in the Explorer and open the desired PNG or PDF file.
 
@@ -388,25 +380,23 @@ To regenerate this report, run:
 
 This command reads the existing experiment results, regenerates the research figures, and updates `RESULTS_SUMMARY.md`.
 
-## Experiments 
+## Experiments
 
-### Experiment 1 — Supervised model comparison
+The project predicts whether a stock moves at least **8% against its previous trend** within **30 trading days**, after an initial **5% rise or fall over the preceding 20 trading days**. Observations without the initial qualifying trend are excluded from the corresponding direction's analysis.
 
-Compare **Logistic Regression** (a linear probability classifier) with **Random Forest** (an ensemble of decision trees) for both reversal directions and all four forecast windows.
+### Experiment 1 — Logistic Regression versus Random Forest
 
-Report **accuracy, precision, recall, F1, ROC AUC, average precision (AP), Brier score, and confusion matrices**. The no-skill AP reference is the fraction of eligible observations that reversed. AP measures how well predictions rank reversal events; it is **not** classification accuracy.
+Compare two established supervised classifiers for **upward** and **downward** reversals. Report held-out average precision (AP), precision, recall, F1 and confusion-matrix counts. **AP measures ranking quality, not the percentage of correct predictions.** The event-rate baseline is the fraction of eligible observations that actually reversed.
 
-### Experiment 2 — Public market indicators, PCA, and K-Means
+### Experiment 2 — Does adding market information help?
 
-Compare models trained on the **same observations** using three input sets: six stock-specific indicators; those six plus SPY and QQQ momentum; and all ten, including VIX and its five-day change. This measures whether wider market information helps beyond the stock's own price and volume.
+Compare each classifier on the **same dates** with two feature groups: **six stock-specific features** (momentum, volume, and volatility) versus **all ten features**, adding SPY and QQQ momentum plus VIX level and change. The comparison uses identical training, validation, and test periods to isolate the effects of the input features.
 
-**PCA** reduces ten features to five components; their effect on model performance is evaluated. **K-Means** groups observations with similar market characteristics. Cluster sizes and reversal frequencies are reported; K-Means does not directly predict reversals.
+### Evaluation design
 
-### Experiment 3 — Overfitting and generalization
+Models are trained on **2018–2022**, their decision thresholds selected using **2023–2024**, and final metrics reported for held-out **2025–2026**. Forward outcome windows that cross training/validation/test boundaries are excluded. Multiple nearby stock-date observations can represent overlapping events; these are not independent trades.
 
-Compare training, validation, and test performance and evaluate Random Forest settings with different tree complexity. Large differences between training and later-period results may indicate **overfitting**. Results by stock and test year show whether performance is concentrated in particular companies or periods.
-
-Full results are in [`outputs/tables/exp1_model_metrics.csv`](outputs/tables/exp1_model_metrics.csv), [`exp2_ablation_pca.csv`](outputs/tables/exp2_ablation_pca.csv), and [`exp3_generalization_gaps.csv`](outputs/tables/exp3_generalization_gaps.csv).
+Full results are in [`exp1_model_metrics.csv`](outputs/tables/exp1_model_metrics.csv), [`exp2_feature_comparison.csv`](outputs/tables/exp2_feature_comparison.csv), and the automatically generated [`RESULTS_SUMMARY.md`](outputs/reports/RESULTS_SUMMARY.md).
 
 ## Datasets
 
@@ -431,30 +421,26 @@ Public source references: [FRED VIXCLS](https://fred.stlouisfed.org/series/VIXCL
 
 | Location | Contents |
 |---|---|
-| [`data/raw/`](data/raw/) | Original included CSV datasets |
-| [`data/processed/`](data/processed/) | Ten-feature dataset and data manifest/checksums |
-| [`artifacts/models/`](artifacts/models/) | 16 trained supervised models |
-| [`artifacts/supplementary_models/`](artifacts/supplementary_models/) | Four PCA classifiers and one K-Means pipeline |
-| [`outputs/figures/`](outputs/figures/) | 21 figures, each PNG and PDF (42 files) |
-| [`outputs/tables/`](outputs/tables/) | Numerical results, predictions, and figure list |
-| [`outputs/reports/RESULTS_SUMMARY.md`](outputs/reports/RESULTS_SUMMARY.md) | Generated results summary |
-| `reversalwatch/` | Data preparation, models, experiments, plotting, and reporting source code |
-| `scripts/` | Windows and macOS/Linux setup and verification helpers |
-| `tests/` | Automated tests |
+| [`data/raw/`](data/raw/) | Included original datasets |
+| [`data/processed/`](data/processed/) | Reconstructed stock-date dataset and source-file checksums |
+| [`artifacts/models/`](artifacts/models/) | Four saved classifiers (two algorithms × two directions) |
+| [`outputs/figures/`](outputs/figures/) | Six research figures in PNG and PDF (12 files) |
+| [`outputs/tables/`](outputs/tables/) | Experiment metrics, held-out predictions, and figure manifest |
+| [`outputs/reports/RESULTS_SUMMARY.md`](outputs/reports/RESULTS_SUMMARY.md) | Concise, automatically generated experimental results |
+| `reversalwatch/` | Data preparation, classifiers, experiments, plotting, and reporting code |
+| `scripts/` | Unchanged environment setup and verification scripts |
+| `tests/` | Focused automated checks |
 
-### Selected figures
+### Key figures
 
-| Subject | Saved figure |
+| Subject | Figure |
 |---|---|
-| AP across forecast windows | [`exp1_ap_horizons.png`](outputs/figures/exp1_ap_horizons.png) |
-| Upward/downward precision-recall | `exp1_precision_recall_up_30.png`, `exp1_precision_recall_down_30.png` |
-| Confusion matrices | `exp1_confusion_up_30.png`, `exp1_confusion_down_30.png` |
-| Market-data ablation | [`exp2_feature_ablation.png`](outputs/figures/exp2_feature_ablation.png) |
-| PCA performance and variance | `exp2_pca_performance.png`, `exp2_pca_variance.png` |
-| K-Means visualization | [`exp2_kmeans_pca_scatter.png`](outputs/figures/exp2_kmeans_pca_scatter.png) |
-| Overfitting analysis | [`exp3_forest_complexity.png`](outputs/figures/exp3_forest_complexity.png) |
+| Model average precision, with event-rate baselines | [`exp1_model_comparison.png`](outputs/figures/exp1_model_comparison.png) |
+| Precision-recall curves for upward and downward reversals | `exp1_precision_recall_up_30.png`, `exp1_precision_recall_down_30.png` |
+| Confusion matrices for upward and downward reversals | `exp1_confusion_up_30.png`, `exp1_confusion_down_30.png` |
+| Stock-only versus stock + market features | [`exp2_feature_comparison.png`](outputs/figures/exp2_feature_comparison.png) |
 
-All figure names and captions are listed in [`outputs/tables/FIGURE_MANIFEST.csv`](outputs/tables/FIGURE_MANIFEST.csv).
+All figures and captions appear in [`FIGURE_MANIFEST.csv`](outputs/tables/FIGURE_MANIFEST.csv).
 
 ## Troubleshooting
 

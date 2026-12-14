@@ -21,22 +21,16 @@ SEED = 42
 NAMES = ('logistic_regression', 'random_forest')
 
 
-def make_model(name: str, complexity: str = 'regular') -> Pipeline:
+def make_model(name: str) -> Pipeline:
     """Factory: all preprocessing is inside the fitted training-only pipeline."""
     if name == 'logistic_regression':
         model = LogisticRegression(max_iter=1200, class_weight='balanced', random_state=SEED)
         return Pipeline([('imputer', SimpleImputer(strategy='median')),
                          ('scaler', StandardScaler()), ('model', model)])
     if name == 'random_forest':
-        options = {
-            'simple': {'max_depth': 3, 'min_samples_leaf': 70},
-            'regular': {'max_depth': 8, 'min_samples_leaf': 20},
-            'complex': {'max_depth': None, 'min_samples_leaf': 1},
-        }
-        if complexity not in options:
-            raise ValueError('Forest complexity must be simple, regular, or complex')
-        model = RandomForestClassifier(n_estimators=100, class_weight='balanced_subsample',
-                                       random_state=SEED, n_jobs=1, **options[complexity])
+        model = RandomForestClassifier(n_estimators=100, max_depth=8,
+                                       min_samples_leaf=20, class_weight='balanced_subsample',
+                                       random_state=SEED, n_jobs=1)
         return Pipeline([('imputer', SimpleImputer(strategy='median')), ('model', model)])
     raise ValueError(f'Unknown supervised model: {name}')
 
@@ -75,12 +69,12 @@ def score_predictions(y: np.ndarray, p: np.ndarray, threshold: float) -> dict:
 
 
 def evaluate_one(panel: pd.DataFrame, name: str, direction: str, horizon: int,
-                 features: tuple[str, ...] = FEATURES, complexity: str = 'regular',
+                 features: tuple[str, ...] = FEATURES,
                  save_model: Path | None = None) -> tuple[pd.DataFrame,pd.DataFrame, Pipeline]:
     """Fit a classifier once, score all three periods, return held-out predictions."""
     groups = split_task(panel, direction, horizon)
     label = f'label_{horizon}'
-    model = make_model(name, complexity)
+    model = make_model(name)
     model.fit(groups['train'][list(features)], groups['train'][label].astype(int))
     val = groups['validation']
     val_prob = model.predict_proba(val[list(features)])[:, 1]
@@ -92,8 +86,7 @@ def evaluate_one(panel: pd.DataFrame, name: str, direction: str, horizon: int,
         prob = val_prob if split_name == 'validation' else model.predict_proba(observations[list(features)])[:, 1]
         m = score_predictions(y, prob, threshold)
         m.update(model=name, direction=direction, horizon=horizon, split=split_name,
-                 threshold=threshold, feature_set='full' if tuple(features) == FEATURES else 'custom',
-                 complexity=complexity)
+                 threshold=threshold, feature_set='full' if tuple(features) == FEATURES else 'custom')
         metrics.append(m)
         if split_name == 'test':
             test_rows = observations[['date','Ticker', label]].rename(columns={label:'actual'}).copy()
@@ -112,7 +105,7 @@ def evaluate_one(panel: pd.DataFrame, name: str, direction: str, horizon: int,
 
 def run_supervised(panel: pd.DataFrame, root: Path = ROOT,
                    horizons: tuple[int,...] = HORIZONS) -> tuple[pd.DataFrame,pd.DataFrame]:
-    """Experiment 1: exactly two models x two directions x four horizons."""
+    """Experiment 1: two models, two directions, 30 trading days."""
     rows=[]; predictions=[]
     for horizon in horizons:
         for direction in ('up','down'):
