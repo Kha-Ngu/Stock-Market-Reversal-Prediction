@@ -1,56 +1,156 @@
-"""Controlled ablations, PCA comparison and auxiliary continuous-risk regression."""
+"""Experiment 2 (public-data ablation + PCA + exploratory K-Means)
+and Experiment 3 (overfitting/generalization).
+"""
+from __future__ import annotations
+
+from pathlib import Path
 import numpy as np
 import pandas as pd
-from pathlib import Path
-from sklearn.pipeline import Pipeline
-from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import average_precision_score,mean_absolute_error,r2_score
-from .data import ROOT,HORIZONS,FEATURES_BASE
-from .train import CUTOFF_VAL,CUTOFF_TEST
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import silhouette_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from joblib import dump
 
-def run(panel=None,out=ROOT/'artifacts'):
-  if panel is None:panel=pd.read_csv(ROOT/'data/processed/panel.csv',parse_dates=['date'])
-  out=Path(out);out.mkdir(exist_ok=True,parents=True)
-  specs={
-   'price_volume_only':['mom5','mom10','mom20','mom60','volume_ratio','volume_z20','volatility20','ma_gap20','ma_gap50','drawdown20'],
-   'with_market_context':list(FEATURES_BASE),
-  }
-  rows=[]
-  for h in HORIZONS:
-    end=f'label_end_{h}';label=f'label_{h}';panel[end]=pd.to_datetime(panel[end],errors='coerce')
-    for trend in ['up','down']:
-      data=panel[(panel.trend==trend)&panel[label].notna()]
-      tr=data[(data.date<CUTOFF_VAL)&(data[end]<CUTOFF_VAL)]
-      val=data[(data.date>=CUTOFF_VAL)&(data.date<CUTOFF_TEST)&(data[end]<CUTOFF_TEST)]
-      test=data[(data.date>=CUTOFF_TEST)]
-      for name,features in specs.items():
-        variants=['linear','PCA_6_components'] if name=='with_market_context' else ['linear']
-        for variant in variants:
-          steps=[('impute',SimpleImputer(strategy='median')),('scale',StandardScaler())]
-          if variant.startswith('PCA'):steps.append(('pca',PCA(n_components=6,random_state=42)))
-          steps.append(('classifier',LogisticRegression(class_weight='balanced',max_iter=800,random_state=42)))
-          mod=Pipeline(steps).fit(tr[features],tr[label].astype(int))
-          pv=mod.predict_proba(val[features])[:,1]
-          pt=mod.predict_proba(test[features])[:,1]
-          rows.append(dict(horizon=h,trend=trend,features=name,method=variant,train_n=len(tr),test_n=len(test),
-            val_average_precision=average_precision_score(val[label].astype(int),pv),
-            test_average_precision=average_precision_score(test[label].astype(int),pt)))
-  pd.DataFrame(rows).to_csv(out/'ablation_pca_results.csv',index=False)
-  # Optional regression response: maximum opposite direction price movement in 20-day window.
-  h=20;end='label_end_20'
-  samples=panel[panel.trend.isin(['up','down']) & panel[end].notna()].copy()
-  samples['future_adverse_20']=np.where(samples.trend=='down',-samples.future_min_20,samples.future_max_20)
-  samples=samples[np.isfinite(samples.future_adverse_20)]
-  tr=samples[(samples.date<CUTOFF_VAL)&(samples[end]<CUTOFF_VAL)]
-  test=samples[samples.date>=CUTOFF_TEST]
-  reg=Pipeline([('impute',SimpleImputer(strategy='median')),('scale',StandardScaler()),('model',Ridge(alpha=50))])
-  reg.fit(tr[list(FEATURES_BASE)],tr.future_adverse_20)
-  pred=reg.predict(test[list(FEATURES_BASE)])
-  pd.DataFrame([{'task':'20-day max adverse-direction move (continuous)','mae':mean_absolute_error(test.future_adverse_20,pred),
-      'r2':r2_score(test.future_adverse_20,pred),'test_n':len(test)}]).to_csv(out/'regression_results.csv',index=False)
-  print('Saved ablation, PCA and secondary regression experiments.')
-if __name__=='__main__':run()
+from .data import ROOT, FEATURES, STOCK_FEATURES, MARKET_RETURNS, TRAIN_END, TEST_START, split_task
+from .models import NAMES, SEED, best_threshold, evaluate_one, make_model, score_predictions
+
+GROUPS = {
+    'stock_only': STOCK_FEATURES,
+    'stock_plus_spy_qqq': MARKET_RETURNS,
+    'stock_plus_spy_qqq_vix': FEATURES,
+}
+
+
+def _score_pipeline(model, groups, features: tuple[str, ...], direction: str,
+                    horizon: int, label_name: str) -> pd.DataFrame:
+    tr=groups['train'];val=groups['validation']
+    model.fit(tr[list(features)], tr[label_name].astype(int))
+    val_p = model.predict_proba(val[list(features)])[:,1]
+    threshold = best_threshold(val[label_name].astype(int), val_p)
+    rows=[]
+    for name, frame in groups.items():
+        y=frame[label_name].astype(int).to_numpy()
+        prob=val_p if name=='validation' else model.predict_proba(frame[list(features)])[:,1]
+        rows.append({'split':name, 'direction':direction, 'horizon':horizon,
+                     'threshold':threshold, **score_predictions(y,prob,threshold)})
+    return pd.DataFrame(rows)
+
+
+def run_ablation_pca(panel: pd.DataFrame, root: Path = ROOT, horizon: int = 30):
+    """Hold observations, split boundaries, and thresholds policy constant."""
+    rows=[];importance=[];pcs=[]
+    for direction in ('up','down'):
+        groups=split_task(panel, direction, horizon)
+        for name in NAMES:
+            for group_name,feature_names in GROUPS.items():
+                result=_score_pipeline(make_model(name),groups,feature_names,direction,horizon,f'label_{horizon}')
+                result['model']=name;result['variant']=group_name
+                rows.append(result)
+                if group_name=='stock_plus_spy_qqq_vix' and name=='random_forest':
+                    rf=make_model('random_forest');rf.fit(groups['train'][list(FEATURES)],groups['train'][f'label_{horizon}'].astype(int))
+                    for feat,imp in zip(FEATURES,rf.named_steps['model'].feature_importances_):
+                        importance.append({'direction':direction,'feature':feat,'importance':float(imp)})
+            # PCA: fixed at five components, fitted solely on training observations.
+            n_components=5
+            pca=Pipeline([('imputer',SimpleImputer(strategy='median')),
+                          ('scaler',StandardScaler()),
+                          ('pca',PCA(n_components=n_components, random_state=SEED)),
+                          ('model',make_model(name).named_steps['model'])])
+            result=_score_pipeline(pca,groups,FEATURES,direction,horizon,f'label_{horizon}')
+            model_path=root/'artifacts'/'supplementary_models'/f'pca5_{name}_{direction}_{horizon}.joblib'
+            model_path.parent.mkdir(parents=True,exist_ok=True)
+            dump(pca,model_path)
+            result['model']=name;result['variant']='pca_5_components'
+            rows.append(result)
+            if name=='logistic_regression':
+                fitted=pca.named_steps['pca']
+                for i,ratio in enumerate(fitted.explained_variance_ratio_,1):
+                    pcs.append({'direction':direction,'component':i,'explained_variance_ratio':float(ratio),
+                                'cumulative_explained_variance':float(fitted.explained_variance_ratio_[:i].sum())})
+            test_ap=result.loc[result['split']=='test','average_precision'].iloc[0]
+            print(f'  exp2 {name:20s} {direction}: PCA5 AP={test_ap:.3f}',flush=True)
+    out=root/'outputs'/'tables';out.mkdir(parents=True,exist_ok=True)
+    result=pd.concat(rows,ignore_index=True)
+    result.to_csv(out/'exp2_ablation_pca.csv',index=False,float_format='%.8g')
+    pd.DataFrame(importance).to_csv(out/'exp2_forest_importance.csv',index=False,float_format='%.8g')
+    pd.DataFrame(pcs).to_csv(out/'exp2_pca_explained_variance.csv',index=False,float_format='%.8g')
+    return result
+
+
+def run_kmeans(panel: pd.DataFrame, root:Path = ROOT, clusters: int = 3) -> pd.DataFrame:
+    """Unsupervised support for Experiment 2; NO labels during K-Means fitting.
+
+    PCA visualization is trained on pre-2023 observations only. Clusters
+    describe similarity; their reversal frequencies are NOT forecasts.
+    """
+    train=panel.loc[panel.date.lt(TRAIN_END)].copy()
+    test=panel.loc[panel.date.ge(TEST_START)].copy()
+    imputer=SimpleImputer(strategy='median')
+    scaler=StandardScaler()
+    x_train=scaler.fit_transform(imputer.fit_transform(train[list(FEATURES)]))
+    x_test=scaler.transform(imputer.transform(test[list(FEATURES)]))
+    model=KMeans(n_clusters=clusters,random_state=SEED,n_init=10).fit(x_train)
+    test['cluster']=model.predict(x_test)
+    projected=PCA(n_components=2,random_state=SEED).fit(x_train)
+    supporting=root/'artifacts'/'supplementary_models'
+    supporting.mkdir(parents=True,exist_ok=True)
+    dump({'imputer': imputer,'scaler': scaler,'kmeans': model,'visual_pca': projected}, supporting/'kmeans_pipeline.joblib')
+    coords=projected.transform(x_test)
+    test['pc1']=coords[:,0];test['pc2']=coords[:,1]
+    # Report silhouette on a reproducible TRAINING subset; never select k using test labels.
+    rng=np.random.default_rng(SEED)
+    ids=rng.choice(len(x_train),size=min(800,len(x_train)),replace=False)
+    silhouettes=[]
+    for k in [2,3,4,5]:
+        km=KMeans(n_clusters=k,random_state=SEED,n_init=10).fit(x_train)
+        silhouettes.append({'k':k,'train_sample_silhouette':float(silhouette_score(x_train[ids],km.predict(x_train[ids]))),
+                            'selected_for_visualization':bool(k==clusters)})
+    profile = []
+    for direction in ['up','down']:
+        data=test.loc[test.direction.eq(direction)&test['label_30'].notna()].copy()
+        for label,frame in data.groupby('cluster'):
+            profile.append({'direction':direction,'cluster':int(label),'n':len(frame),
+                            'events':int(frame['label_30'].sum()),'event_rate':float(frame['label_30'].mean()),
+                            'mean_vix':float(frame.vix.mean()),'mean_mom20':float(frame.mom20.mean()),
+                            'mean_volatility20':float(frame.volatility20.mean())})
+    out=root/'outputs'/'tables';out.mkdir(parents=True,exist_ok=True)
+    test[['date','Ticker','direction','cluster','pc1','pc2','vix','mom20','label_30']].to_csv(out/'exp2_kmeans_test_assignments.csv',index=False,float_format='%.8g')
+    pd.DataFrame(silhouettes).to_csv(out/'exp2_kmeans_silhouette.csv',index=False,float_format='%.8g')
+    profile_frame=pd.DataFrame(profile)
+    profile_frame.to_csv(out/'exp2_kmeans_cluster_profiles.csv',index=False,float_format='%.8g')
+    return profile_frame
+
+
+def run_generalization(panel:pd.DataFrame, metrics:pd.DataFrame,
+                       predictions:pd.DataFrame,root:Path=ROOT) -> pd.DataFrame:
+    """Experiment 3: split gaps, forest complexity and stock/year robustness."""
+    out=root/'outputs'/'tables';out.mkdir(parents=True,exist_ok=True)
+    piv=metrics.pivot_table(index=['model','direction','horizon'],columns='split',values='average_precision').reset_index()
+    piv['train_val_ap_gap']=piv['train']-piv['validation']
+    piv['val_test_ap_gap']=piv['validation']-piv['test']
+    piv.to_csv(out/'exp3_generalization_gaps.csv',index=False,float_format='%.8g')
+    rows=[]
+    for direction in ('up','down'):
+        for complexity in ('simple','regular','complex'):
+            metric,_,_=evaluate_one(panel,'random_forest',direction,30,complexity=complexity)
+            metric['configuration']=complexity
+            rows.append(metric)
+            tr=metric.loc[metric.split=='train','average_precision'].iloc[0]
+            va=metric.loc[metric.split=='validation','average_precision'].iloc[0]
+            print(f'  exp3 forest {complexity:7s} {direction}: train/val AP {tr:.3f}/{va:.3f}',flush=True)
+    complexity_metrics=pd.concat(rows,ignore_index=True)
+    complexity_metrics.to_csv(out/'exp3_forest_complexity.csv',index=False,float_format='%.8g')
+    # Analyze test predictions by stock and by year. These are NOT independent trades.
+    records=[]
+    pred=predictions.copy();pred['date']=pd.to_datetime(pred['date']);pred['year']=pred['date'].dt.year
+    for kind, cols in [('stock',['Ticker']),('year',['year'])]:
+        for keys, subset in pred.groupby(['model','direction','horizon']+cols):
+            vals=keys if isinstance(keys,tuple) else (keys,)
+            metrics_one=score_predictions(subset.actual.to_numpy(),subset.probability.to_numpy(),float(subset.threshold.iloc[0]))
+            records.append({'group_type':kind,'model':vals[0],'direction':vals[1],'horizon':vals[2],
+                            'group':str(vals[3]),**metrics_one})
+    pd.DataFrame(records).to_csv(out/'exp3_per_stock_year.csv',index=False,float_format='%.8g')
+    return piv

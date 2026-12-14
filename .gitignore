@@ -2,19 +2,17 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-env/
+.pytest_cache/
+.coverage
 .env
 .env.*
 !.env.example
-.streamlit/secrets.toml
-.ipynb_checkpoints/
-.pytest_cache/
-.coverage
-*.log
 .DS_Store
 .idea/
 .vscode/
-# Downloaded premium or privately authenticated raw data should never be committed.
-data/external/
-# Large re-created holdings data should be distributed only where licensed.
+*.log
+# Unprocessed gigabyte-scale filing archives and temporary external downloads.
 data/raw/sec13f_full/
+data/external/
+# No zip files should ever be committed inside the project.
+*.zip

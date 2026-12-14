@@ -1,118 +1,173 @@
-"""Point-in-time conscious construction of ReversalWatch's research panel."""
+"""Deterministic, point-in-time market panel construction.
+
+Features at time t use only values at or before t. Forward prices are
+read ONLY to create target labels and are never included in X.
+"""
 from __future__ import annotations
-import re
+import hashlib
+import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-TICKERS = ('NVDA','AMD','AVGO','MSFT','GOOG','AMZN','META','AAPL','TSLA','INTC')
-HORIZONS = (10,20,30,60)
-FEATURES_BASE = ('mom5','mom10','mom20','mom60','volume_ratio','volume_z20','volatility20','ma_gap20','ma_gap50','drawdown20','spy_mom20','qqq_mom20','rel_spy20','vix','vix_change5')
-FEATURES_FACTORS = ('mom_factor_lag1','st_rev_factor_lag1','lt_rev_factor_lag1')
-FEATURES_ALL = FEATURES_BASE + FEATURES_FACTORS
+TICKERS = ('NVDA', 'AMD', 'AVGO', 'MSFT', 'GOOG', 'AMZN', 'META', 'AAPL', 'TSLA', 'INTC')
+HORIZONS = (10, 20, 30, 60)
+FEATURES = ('mom5', 'mom20', 'mom60', 'volume_ratio', 'volatility20',
+            'ma_gap20', 'spy_mom20', 'qqq_mom20', 'vix', 'vix_change5')
+STOCK_FEATURES = FEATURES[:6]
+MARKET_RETURNS = FEATURES[:8]
+TRAIN_END = pd.Timestamp('2023-01-01')
+TEST_START = pd.Timestamp('2025-01-01')
 
 
-def load_market_file(path: Path) -> pd.DataFrame:
-    d = pd.read_csv(path, parse_dates=['Date']).sort_values('Date').drop_duplicates('Date',keep='last')
-    for name in ['Open','High','Low','Close','Adj Close','Volume']:
-        if name not in d: raise ValueError(f'Missing {name} in {path}')
-    d['Adj Close'] = pd.to_numeric(d['Adj Close'],errors='coerce')
-    if d['Adj Close'].isna().any() or (d['Adj Close']<=0).any(): raise ValueError(f'Bad adjusted close in {path}')
-    d['Volume'] = pd.to_numeric(d['Volume'], errors='coerce')
-    return d.set_index('Date').sort_index()
+def load_prices(path: Path) -> pd.DataFrame:
+    """Read one user-supplied daily OHLCV CSV; reject malformed data."""
+    if not path.exists():
+        raise FileNotFoundError(f'Missing source data: {path}')
+    raw = pd.read_csv(path)
+    required = {'Date', 'Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume'}
+    missing = required.difference(raw.columns)
+    if missing:
+        raise ValueError(f'{path.name} missing required columns: {sorted(missing)}')
+    raw['Date'] = pd.to_datetime(raw['Date'], errors='raise')
+    for col in required - {'Date'}:
+        raw[col] = pd.to_numeric(raw[col], errors='raise')
+    raw = raw.sort_values('Date').drop_duplicates('Date', keep='last')
+    if raw.empty or raw['Date'].isna().any() or (raw['Adj Close'] <= 0).any():
+        raise ValueError(f'Invalid dates / adjusted closing prices in {path.name}')
+    if (raw['Volume'] < 0).any() or not np.isfinite(raw[['Adj Close','Volume']]).all().all():
+        raise ValueError(f'Nonfinite prices or negative volumes in {path.name}')
+    return raw.set_index('Date').sort_index()
 
 
-def load_french(path:Path, column:str) -> pd.Series:
-    """Parse French's header-heavy CSV. Returns daily percentage points converted to decimal."""
-    rows=[]
-    with path.open(encoding='utf-8-sig',errors='replace') as f:
-        for line in f:
-            m = re.match(r'^\s*(\d{8})\s*,\s*([-+]?\d+(?:\.\d+)?)\s*$',line)
-            if m:
-                dt=pd.to_datetime(m.group(1),format='%Y%m%d',errors='coerce')
-                if pd.notna(dt):
-                    value=float(m.group(2))
-                    rows.append((dt,value/100 if value not in (-99.99,-999) else np.nan))
-    if not rows: raise ValueError(f'No daily rows found in {path}')
-    return pd.Series(dict(rows),name=column).sort_index()
+def load_vix(path: Path) -> pd.Series:
+    """Missing observations are retained here; align using past-only forward fill."""
+    df = pd.read_csv(path)
+    if not {'observation_date', 'VIXCLS'}.issubset(df):
+        raise ValueError('Expected observation_date,VIXCLS in VIXCLS.csv')
+    dates = pd.to_datetime(df['observation_date'], errors='raise')
+    vals = pd.to_numeric(df['VIXCLS'].replace('.', np.nan), errors='coerce')
+    if (vals.dropna() < 0).any():
+        raise ValueError('VIX must be nonnegative')
+    return pd.Series(vals.to_numpy(dtype=float), index=dates, name='vix').sort_index()
 
 
-def load_finra_samples(data_root:Path=ROOT/'data'/'raw') -> pd.DataFrame:
-    files=sorted((data_root/'finra_sample').glob('*.txt'))
-    frames=[]
-    for p in files:
-        d=pd.read_csv(p,sep='|')
-        needed={'Date','Symbol','ShortVolume','ShortExemptVolume','TotalVolume'}
-        if not needed.issubset(d.columns): continue
-        d=d.loc[d['Symbol'].isin(TICKERS)].copy()
-        d['Date']=pd.to_datetime(d['Date'].astype(str),format='%Y%m%d')
-        for v in ['ShortVolume','ShortExemptVolume','TotalVolume']:
-            d[v]=pd.to_numeric(d[v],errors='coerce')
-        d['short_sale_ratio']=d['ShortVolume']/d['TotalVolume'].replace(0,np.nan)
-        frames.append(d)
-    if not frames: return pd.DataFrame(columns=['Date','Symbol','ShortVolume','ShortExemptVolume','TotalVolume','short_sale_ratio'])
-    return pd.concat(frames,ignore_index=True).drop_duplicates(['Date','Symbol']).sort_values(['Symbol','Date'])
+def forward_event_labels(prices: pd.Series, horizons: tuple[int, ...] = HORIZONS,
+                         prior_threshold: float = .05, reverse_threshold: float = .08,
+                         prior_days: int = 20) -> pd.DataFrame:
+    """Testable target definition; future close is NEVER used as a predictor.
+
+    For a prior negative trend <= -5%, label upward reversal when ANY
+    of the next H adjusted closes is >= (1+8%) * current close.
+    For a prior positive trend >= +5%, label downward reversal when ANY
+    next H adjusted close is <= (1-8%) * current close.
+    Neutral trends and incomplete full windows have missing labels.
+    """
+    if any(h <= 0 for h in horizons):
+        raise ValueError('Horizons must be positive')
+    if not 0 < prior_threshold < 1 or not 0 < reverse_threshold < 1:
+        raise ValueError('Thresholds must be between zero and one')
+    p = prices.astype(float)
+    momentum = p / p.shift(prior_days) - 1
+    direction = pd.Series('neutral', index=p.index, dtype='object')
+    direction.loc[momentum >= prior_threshold] = 'down'
+    direction.loc[momentum <= -prior_threshold] = 'up'
+    out = pd.DataFrame({'direction': direction}, index=p.index)
+    for h in horizons:
+        shifted = pd.concat([p.shift(-k) for k in range(1, h + 1)], axis=1)
+        available = p.shift(-h).notna()
+        min_change = shifted.min(axis=1) / p - 1
+        max_change = shifted.max(axis=1) / p - 1
+        event = ((direction.eq('up') & max_change.ge(reverse_threshold)) |
+                 (direction.eq('down') & min_change.le(-reverse_threshold)))
+        label = pd.Series(np.nan, index=p.index)
+        eligible = available & direction.ne('neutral')
+        label.loc[eligible] = event.loc[eligible].astype(int)
+        out[f'label_{h}'] = label
+        out[f'label_end_{h}'] = pd.Series(p.index, index=p.index).shift(-h)
+    return out
 
 
-def build_panel(data_root:Path=ROOT/'data'/'raw', prior_trend:float=.05, reverse_move:float=.08) -> pd.DataFrame:
-    benchmark={t:load_market_file(data_root/'benchmarks'/f'{t}.csv') for t in ('SPY','QQQ','DIA')}
-    spy=benchmark['SPY']['Adj Close']; qqq=benchmark['QQQ']['Adj Close']
-    vix=pd.read_csv(data_root/'market'/'VIXCLS.csv')
-    vix['Date']=pd.to_datetime(vix['observation_date'])
-    vix=pd.to_numeric(vix['VIXCLS'],errors='coerce').set_axis(vix['Date']).sort_index()
-    factors={}
-    names={'mom_factor_lag1':('F-F_Momentum_Factor_daily.csv','Mom'),
-      'st_rev_factor_lag1':('F-F_ST_Reversal_Factor_daily.csv','ST_Rev'),
-      'lt_rev_factor_lag1':('F-F_LT_Reversal_Factor_Daily.csv','LT_Rev')}
-    for key,(file,col) in names.items():
-        factors[key]=load_french(data_root/'market'/file,col).shift(1)  # previous factor-day proxy
-    frames=[]
+def compute_features(prices: pd.DataFrame, spy: pd.Series, qqq: pd.Series,
+                     vix: pd.Series) -> pd.DataFrame:
+    """Compute exactly 10 features; rolling volume baseline excludes today."""
+    p = prices['Adj Close'].astype(float)
+    vol = prices['Volume'].astype(float)
+    out = pd.DataFrame(index=p.index)
+    for days in (5, 20, 60):
+        out[f'mom{days}'] = p.pct_change(days, fill_method=None)
+    out['volume_ratio'] = vol / vol.shift(1).rolling(20, min_periods=15).mean().replace(0, np.nan)
+    out['volatility20'] = p.pct_change(fill_method=None).rolling(20, min_periods=15).std()
+    out['ma_gap20'] = p / p.rolling(20, min_periods=20).mean() - 1
+    # Market prices: require same-day observations, never backfill from future.
+    out['spy_mom20'] = spy.reindex(p.index).pct_change(20, fill_method=None)
+    out['qqq_mom20'] = qqq.reindex(p.index).pct_change(20, fill_method=None)
+    # Missing VIX observations use most recent earlier available value only.
+    out['vix'] = vix.reindex(p.index, method='ffill')
+    out['vix_change5'] = out['vix'].pct_change(5, fill_method=None)
+    return out[list(FEATURES)]
+
+
+def build_panel(source: Path | None = None, prior_threshold: float = .05,
+                reverse_threshold: float = .08) -> pd.DataFrame:
+    src = source or ROOT / 'data' / 'raw'
+    bench = {t: load_prices(src / 'benchmarks' / f'{t}.csv') for t in ('SPY','QQQ')}
+    vix = load_vix(src / 'market' / 'VIXCLS.csv')
+    rows = []
     for ticker in TICKERS:
-        d=load_market_file(data_root/'stocks'/f'{ticker}.csv').copy()
-        p=d['Adj Close']
-        for days in [5,10,20,60]:d[f'mom{days}']=p.pct_change(days)
-        v=d['Volume'].astype(float)
-        prev_mean=v.shift(1).rolling(20,min_periods=15).mean()
-        prev_std=v.shift(1).rolling(20,min_periods=15).std()
-        d['volume_ratio']=v/prev_mean.replace(0,np.nan)
-        d['volume_z20']=(v-prev_mean)/prev_std.replace(0,np.nan)
-        d['volatility20']=p.pct_change().rolling(20,min_periods=15).std()
-        for days in [20,50]:d[f'ma_gap{days}']=p/p.rolling(days).mean()-1
-        d['drawdown20']=p/p.rolling(20).max()-1
-        d['spy_mom20']=spy.reindex(d.index).pct_change(20)
-        d['qqq_mom20']=qqq.reindex(d.index).pct_change(20)
-        d['rel_spy20']=d['mom20']-d['spy_mom20']
-        # Preserve absence of VIX on holidays; use most recent prior observation only.
-        d['vix']=vix.reindex(d.index,method='ffill')
-        d['vix_change5']=d['vix'].pct_change(5)
-        for key,series in factors.items():d[key]=series.reindex(d.index,method='ffill',limit=5)
-        d['trend']=np.select([d['mom20']>=prior_trend,d['mom20']<=-prior_trend],['down','up'],default='neutral')
-        # For trend='down': min future adjusted close falls >= threshold.
-        # For trend='up': max future adjusted close rises >= threshold.
-        for horizon in HORIZONS:
-            future = pd.concat([p.shift(-k) for k in range(1,horizon+1)],axis=1)
-            future_min=future.min(axis=1);future_max=future.max(axis=1)
-            valid=p.shift(-horizon).notna()
-            down=(future_min/p-1<=-reverse_move)
-            up=(future_max/p-1>=reverse_move)
-            d[f'label_{horizon}']=np.select([(d['trend']=='down') & valid,(d['trend']=='up') & valid], [down.astype(int),up.astype(int)],default=np.nan)
-            # Valid event labels available only after last endpoint observed.
-            d[f'label_end_{horizon}']=pd.Series(d.index,index=d.index).shift(-horizon)
-            d[f'future_min_{horizon}']=future_min/p-1
-            d[f'future_max_{horizon}']=future_max/p-1
-        d['Ticker']=ticker
-        frames.append(d.reset_index().rename(columns={'Date':'date','Adj Close':'adj_close','Volume':'volume','Close':'close','Open':'open','High':'high','Low':'low'}))
-    result=pd.concat(frames,ignore_index=True).sort_values(['date','Ticker']).reset_index(drop=True)
-    # Explicitly keep a tiny sample available for inspection, NOT for training: five days insufficient.
+        prices = load_prices(src / 'stocks' / f'{ticker}.csv')
+        feats = compute_features(prices, bench['SPY']['Adj Close'], bench['QQQ']['Adj Close'], vix)
+        labels = forward_event_labels(prices['Adj Close'], prior_threshold=prior_threshold,
+                                      reverse_threshold=reverse_threshold)
+        temp = pd.concat([prices[['Adj Close', 'Volume']].rename(columns={
+            'Adj Close':'adj_close', 'Volume':'volume'}), feats, labels], axis=1)
+        temp.index.name = 'date'
+        temp = temp.reset_index()
+        temp['Ticker'] = ticker
+        rows.append(temp)
+    result = pd.concat(rows, ignore_index=True).sort_values(['date','Ticker']).reset_index(drop=True)
+    if len(result) < 20000 or result.duplicated(['date', 'Ticker']).any():
+        raise ValueError('Unexpected number of rows or duplicate stock dates')
     return result
 
 
-def save_panel(dest:Path=ROOT/'data'/'processed'/'panel.csv') -> pd.DataFrame:
-    df=build_panel();dest.parent.mkdir(parents=True,exist_ok=True)
-    df.to_csv(dest,index=False,float_format='%.9g')
-    finra=load_finra_samples();finra.to_csv(dest.parent/'finra_sample_filtered.csv',index=False)
-    print(f'Saved {len(df):,} stock-day observations to {dest}; {len(finra)} short-volume sample observations.')
-    return df
+def split_task(panel: pd.DataFrame, direction: str, horizon: int) -> dict[str,pd.DataFrame]:
+    """Purge rows whose future label window crosses the next split boundary."""
+    if direction not in {'up','down'} or horizon not in HORIZONS:
+        raise ValueError('Invalid direction or prediction horizon')
+    label = f'label_{horizon}'
+    end = pd.to_datetime(panel[f'label_end_{horizon}'])
+    eligible = panel['direction'].eq(direction) & panel[label].notna()
+    train = eligible & panel.date.lt(TRAIN_END) & end.lt(TRAIN_END)
+    val = eligible & panel.date.ge(TRAIN_END) & panel.date.lt(TEST_START) & end.lt(TEST_START)
+    test = eligible & panel.date.ge(TEST_START)
+    output = {'train': panel.loc[train].copy(), 'validation': panel.loc[val].copy(),
+              'test': panel.loc[test].copy()}
+    if any(a.empty for a in output.values()):
+        raise ValueError(f'No eligible data for {direction}, {horizon}: {[len(x) for x in output.values()]}')
+    return output
 
-if __name__=='__main__': save_panel()
+
+def input_inventory(source: Path | None = None) -> dict:
+    source = source or ROOT/'data'/'raw'
+    files = sorted((* (source/'stocks').glob('*.csv'), *(source/'benchmarks').glob('*.csv'),
+                    *(source/'market').glob('*.csv')))
+    return {'inputs': [{'path': str(p.relative_to(ROOT)),
+                        'sha256': hashlib.sha256(p.read_bytes()).hexdigest(),
+                        'bytes': p.stat().st_size} for p in files]}
+
+
+def save_panel(path: Path | None = None) -> pd.DataFrame:
+    path = path or ROOT / 'data' / 'processed' / 'panel.csv'
+    p = build_panel()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    p.to_csv(path, index=False, float_format='%.10g')
+    (path.parent/'data_manifest.json').write_text(json.dumps({
+        'rows': len(p), 'tickers': list(TICKERS), 'features': list(FEATURES),
+        'first_date': str(p.date.min().date()), 'last_date': str(p.date.max().date()),
+        'reversal_rule': '5 percent / prior 20 days; 8 percent opposite / future H sessions',
+        **input_inventory()
+    }, indent=2)+'\n', encoding='utf8')
+    return p

@@ -1,45 +1,51 @@
-# ReversalWatch — research methodology and limitations
+# Methodology and equations
 
-## Research question
-Can indicators observable in public US equity data help identify statistically elevated probabilities of a large move opposite the preceding trend? Does adding market-context data improve out-of-time predictions relative to a price/volume baseline?
+This code is for transparent research, not live trading recommendations.
 
-## Units of analysis
-One stock × one trading-date (end-of-day). Ten stocks; GOOG Class C used in place of planned GOOGL Class A.
+## Prediction task
 
-## Features in the trained model
-`mom5`, `mom10`, `mom20`, `mom60`, `volume_ratio`, `volume_z20`, `volatility20`, `ma_gap20`, `ma_gap50`, `drawdown20`, `spy_mom20`, `qqq_mom20`, `rel_spy20`, `vix`, `vix_change5`.
+Observation = one **stock × trading date**. For each date, calculate adjusted-close return across the **preceding 20 stock sessions**. An initial return at or below −5% is eligible for an **upward reversal**; an initial return at or above +5% is eligible for a **downward reversal**. Neither class is assigned to neutral-trend observations. A target `y = 1` occurs if the adjusted closing price crosses **8% in the opposite direction relative to the prediction-day adjusted price** at any point within the next H sessions; H = 10, 20, 30, 60. The full future H-session window must exist for the target to be evaluated. The 5% and 8% cutoffs are author-selected research definitions, not universally accepted financial standards.
 
-Each historical value uses that day's or prior data only. Rolling volume reference uses the *preceding* 20 days; date-appropriate price and index data are aligned by trading day. Feature transformations (`SimpleImputer`, `StandardScaler`) are fitted inside training pipelines.
+These labels are **not** the same as short squeezes, actual fund crowding, or profitable trade entries.
 
-Daily French factor files are parsed for future investigation but excluded from the trained models because distribution timestamps are not established for a fully point-in-time join. Short volume files for only five days in November 2026 are parsed for UI display, but not trained on.
+## Ten engineered predictors
 
-## Reversal event design
-Let P(t) denote adjusted closing stock price. Trend preceding date t is `upward` if `P(t)/P(t-20)-1 >= 0.05`, `downward` if `<= -0.05`, else `neutral`. For an upward trend, y(t,H)=1 if any adjusted close during the next H trading sessions is <= 0.92 P(t). For a downward trend, y(t,H)=1 if any future adjusted close is >= 1.08 P(t). H is 10, 20, 30, or 60. Neutral observations are not assigned an event label. We label only matured future windows.
+1. `mom5 = adjusted_close[t] / adjusted_close[t-5] - 1`.
+2. `mom20` uses 20 preceding sessions; defines the eligible direction but also remains a predictor.
+3. `mom60` uses 60 preceding sessions.
+4. `volume_ratio = volume[t] / mean(volume[t-20:t-1])` — the reference excludes the current observation.
+5. `volatility20 = std(daily_adjusted_returns over previous 20 sessions)`.
+6. `ma_gap20 = adjusted_close[t] / mean(adjusted_close[t-19:t]) - 1`.
+7. `spy_mom20 = SPY_adjusted[t] / SPY_adjusted[t-20] - 1`.
+8. `qqq_mom20 = QQQ_adjusted[t] / QQQ_adjusted[t-20] - 1`.
+9. `vix = most recent VIX observed on or before t`.
+10. `vix_change5 = vix[t] / vix[t-5] - 1`.
 
-Two trend-specific binary models are built for each horizon. The trend labels (`down` means downward reversal, i.e. prior price momentum UP) are internal codes; these are explained clearly on the dashboard.
+All predictive features use time t or earlier. No future prices are inputs. NaNs are imputed using training-period medians only. `data.py` contains the authoritative implementation.
 
-The thresholds are experimental and should be assessed for sensitivity; they are not a finance-industry standard. An event can happen at any time within the horizon; forecasts at different horizons are not independent.
+## Three experiments
 
-## Validation
-Train: before 2023-01-01; validation: 2023–2024; test: 2025 onward through the last matured horizon. TRAIN label outcomes must end strictly before the validation start; VALID outcomes must end strictly before test start. Models use time-ordered splits with a label-window purge. Model choice uses validation average precision; the locked test set reports ROC-AUC, AP, accuracy, precision, recall, F1, Brier, and confusion matrices. A full walk-forward cross-validation loop is not included; this remains a limitation.
+### Experiment 1 — Supervised model comparison
 
-## Algorithms
-- Supervised: Logistic Regression, Decision Tree, Random Forest, HistGradientBoosting, k-Nearest Neighbors, Gaussian Naive Bayes.
-- Auxiliary continuous: Ridge regression on max opposite-direction 20-day price move.
-- Feature selection: SelectKBest F-score, wrapper Recursive Feature Elimination (RFE), embedded Random Forest importance.
-- Dimensionality reduction: PCA and explicit PCA-vs-unreduced supervised comparison.
-- Unsupervised: K-Means (four clusters), Isolation Forest anomaly scores, cosine similarity against earlier observations.
-- Controlled ablation: price-and-volume-only versus market-context features using the same splits.
+Two models: **logistic regression** (median imputation, standard scaling, class weights) and **random forest** (100 trees, max depth 8, minimum 20 rows/leaf, class weights). Both train separately by reversal direction and horizon, for **16 model-direction-horizon combinations**. Report training, validation and held-out test metrics for all 16: accuracy, precision, recall, F1, ROC AUC, average precision, Brier score, and TP/FP/TN/FN. A no-skill ranking reference has AP near reversal event prevalence, not near a universally fixed 0.5. Model probability scores are not guaranteed well calibrated.
 
-## Known limitations
-- Only ten retrospectively selected stocks; survivorship selection biases conclusions. The panel omits delisted stocks.
-- Highly overlapping consecutive observation labels create statistical dependence; raw sample counts are not independent events.
-- No feature-level short interest or institutional ownership enters the trained models because broad historical point-in-time coverage was unavailable. The main contribution is therefore NOT proven to capture hedge-fund positioning.
-- Historical predictive probabilities are not assumed to be calibrated. Inspect Brier scores and perform probability calibration before treating probabilities as reliably interpretable frequencies.
-- Only an initial fixed-period split is implemented; rolling walk-forward validation and confidence intervals remain future work.
-- The completed application is an academic classifier, not a guarantee of forward stock movement or a trading system.
+### Experiment 2 — Public market data ablation, PCA, K-Means
 
-## Proposed follow-on experiments
-- Reconcile SEC 13F holdings and augment only after public filing timestamps, amendments, and duplicate managers are resolved.
-- Add listed-stock historical short interest with settlement AND dissemination date from an entitled source. Refit and re-evaluate on the strictly identical test window.
-- Bootstrap block confidence intervals and multi-window rolling evaluation; assess alternative thresholds; investigate calibration via validation-only Platt/isotonic fit.
+Compare matched observations with 6 stock-only features, 8 features including SPY and QQQ, and 10 including VIX and its 5-day change. The **test sample is unchanged** across ablations. Fit PCA to 5 components after training-only imputation and scaling; compare AP against original features. PCA sees no label during dimensionality reduction. K-Means (k=3) groups standardized market observations without using event labels; its test-period cluster reversal rates are **descriptive**, not independent event predictions. A separate training-fitted 2D PCA is used for visualization. Compare K=2..5 using train-sample silhouette scores without selecting k based on test labels.
+
+### Experiment 3 — Overfitting and generalization
+
+Compare training, validation, and test AP for each model and horizon. Compare three random-forest complexities: constrained (depth 3, min leaf 70), moderate (depth 8, leaf 20), unconstrained (full depth, leaf 1). Diagnostic tests also break held-out results out by ticker and by year. Do not use test-year comparisons to tune model settings. These metrics can be affected by changing event prevalence and overlapping labels, so a train–validation difference is **evidence of potential overfitting, not proof of its cause**.
+
+## Avoiding temporal leakage
+
+- Train: dates **before 2023-01-01**; validation: **2023-01-01 to 2024-12-31**; test: **2025-01-01 onward**.
+- Train rows whose future label endpoint crosses 2023-01-01 are **purged**. Validation rows crossing 2025-01-01 are purged.
+- The label is computed using future prices but is **never a feature**.
+- Median imputation, standardization, PCA, and K-Means are fitted only on pre-2023 observations. Test observations are only transformed using learned training parameters.
+- Thresholds are chosen by highest validation F1 across 0.20,0.225,...0.80, never from test results. Threshold curves on the final test set are clearly labeled *diagnostic only*.
+- All experiments fix `random_state=42`, are reproducible from the source CSVs, and do not fetch live information.
+
+## Interpretation safeguards
+
+These daily stock-date labels can overlap for many consecutive dates and for correlated stocks; 100 stock-date hits do **not** mean 100 independent profitable opportunities. No transaction costs, borrow costs, bid/ask spread, slippage, or investment performance are modeled. A high AP is not the fraction of forecasts that were correct, and a high recall can coexist with many false alerts. The ten selected stocks limit generalization. Comparisons between datasets with different reversal event rates must consider different baselines.

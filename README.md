@@ -1,148 +1,135 @@
-# Market Reversal Predictor
+# ReversalWatch: Stock Price Reversal Prediction (Terminal Research Edition)
 
-An end-to-end, locally runnable **CSS 486 machine-learning course project** for studying large stock-price moves opposite to an established trend. Uses Python, scikit-learn and a Streamlit dashboard. The included outputs were generated from the user's actual uploaded stock, benchmark and volatility data, NOT synthetic model scores.
+**CSS 486 Machine Learning · reproducible, offline, terminal-only undergraduate research project**
 
-**This is academic research, not investment advice.** Historical metrics do not guarantee future performance. The downloaded ZIP contains **no personal FINRA or Nasdaq API keys**.
+This research evaluates whether ten publicly available market indicators can help classify large upward and downward stock-price reversals in ten technology stocks. **No frontend, Streamlit, browser, server, port-forwarding, authentication, or API key is required.** All charts and tables are saved locally. The project uses **three main experiments**, **two supervised classifiers** (Logistic Regression and Random Forest), **PCA** for dimensionality reduction, and **K-Means** as supporting unsupervised analysis.
 
-## Quick start — school Linux machine
+## START HERE — 3 steps for the grader
 
-Requires Python **3.10+** (recommended 3.11 or 3.12), sufficient storage (~250 MB plus Python packages), and network access to install packages initially. No paid market-data API access is required for the included saved models.
+**Prerequisites:** 64-bit Python **3.11, 3.12, or 3.13**, Internet access *once* to install Python packages, and approximately 250 MB free disk space. After setup, **all experimental data are local**. Python 3.15 is not a verified target for this package. Open a terminal in the extracted repository directory.
 
+### 1. Create a working environment (one command)
+
+**Linux / macOS:**
 ```bash
-unzip ReversalWatch_Project.zip
-cd ReversalWatch
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+bash scripts/setup.sh
 ```
-
-Open `http://localhost:8501` in the same computer's web browser.
-
-### SSH remote Linux example
-
-From **your local laptop**, after you have SSH access to your school server:
-
-```bash
-ssh -L 8501:127.0.0.1:8501 YOUR_USERNAME@YOUR_SCHOOL_HOST
-```
-
-Inside that SSH session, activate the environment and run:
-
-```bash
-cd ~/ReversalWatch
-source .venv/bin/activate
-streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
-```
-
-Then open `http://localhost:8501` on your **local laptop**. Replace placeholders with your actual school account and host. Follow your university's SSH/port forwarding policies. Streamlit binds to loopback only; it is not intentionally exposed to the public internet.
-
-### Windows / macOS
-
-Windows PowerShell:
-
+**Windows PowerShell:**
 ```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-streamlit run app.py
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 ```
+This creates a project-local `.venv`, installs dependency versions from `requirements.txt`, and tests the imports. It does not require activating the environment.
 
-macOS uses the same commands as Linux except SSH is not necessary for local execution.
+### 2. Run EVERYTHING and validate it (one command)
 
-## Dashboard contents
-
-1. **Overview & Forecast:** stock selector, 10/20/30/60-day horizons, interactive price/volume/VIX hover data, end-of-day directional reversal estimate and clear limitations. Click `ⓘ` calculation controls for actual arithmetic and source-input values; click the forecast explanation for its feature vector, prediction method, and tested performance.
-2. **Backtesting:** historical held-out model probabilities vs actual reversal events, per-observation prediction date, outcome and CSV export.
-3. **Model Comparison:** six classifiers, precision/recall/F1/ROC-AUC/AP/Brier scores and confusion matrices.
-4. **Feature Analysis:** input distributions and correlations, feature filter/wrapper/embedded selection, PCA explanation, PCA-vs-baseline ablation experiments.
-5. **Similarity & Regimes:** PCA two-dimensional map, K-Means market condition clusters, Isolation Forest anomaly detection, cosine similarity to past market-feature vectors.
-6. **Methodology:** feature glossary, split design, assumptions, references, limitations and reproduction commands.
-
-Hoverable graph points are powered by Plotly; interactive controls are powered by Streamlit. No live market requests are made when opening the app.
-
-## Files and reproducibility
-
-```
-ReversalWatch/
-├── app.py
-├── reversalwatch/
-│   ├── data.py           # raw → features → future event labels
-│   ├── train.py          # six ML classifiers, time purging, real test metrics
-│   ├── analysis.py       # PCA, RFE, cosine, KMeans, IsolationForest
-│   ├── experiments.py    # price-only vs market, PCA ablation, regression
-│   └── explain.py        # indicator math and transparent source inputs
-├── data/
-│   ├── raw/              # original uploaded CSVs and 5 FINRA TXT samples
-│   └── processed/        # reproducible panel and filtered FINRA samples
-├── artifacts/            # model joblib files, metrics and predictions
-├── scripts/              # refresh and optional authenticated API scripts
-├── tests/                # pytest tests
-├── docs/                 # research, references and dataset caveats
-├── requirements.txt
-├── .env.example
-└── .gitignore
-```
-
-**Rebuild derived datasets and models** (may take several minutes depending on CPU):
-
+**Linux / macOS:**
 ```bash
-python -m reversalwatch.data
-python -m reversalwatch.train
-python -m reversalwatch.analysis
-python -m reversalwatch.experiments
-python -m pytest -q
-streamlit run app.py
+.venv/bin/python run.py verify --full
+```
+**Windows PowerShell:**
+```powershell
+.\.venv\Scripts\python.exe run.py verify --full
+```
+The single command **rebuilds the source-data panel, runs all three experiments, generates every plot, checks all saved models/CSV/PNG/PDF files, and runs the entire pytest suite**. Success ends with `FULL VERIFICATION PASSED.` Errors exit with a nonzero return code. There are no separate manual tests to run.
+
+### 3. Open the results
+
+- **Figures:** `outputs/figures/` — **21 figures**, saved as PNG *and* PDF (42 files).
+- **Tables:** `outputs/tables/` — model comparison, ablation, PCA, K-Means, overfitting and yearly/stock analysis as CSV.
+- **Auto-written research summary:** `outputs/reports/RESULTS_SUMMARY.md`.
+- **Figure descriptions:** `outputs/tables/FIGURE_MANIFEST.csv`.
+- **Models:** `artifacts/models/` — 16 supervised models (2 models × 2 directions × 4 horizons); `artifacts/supplementary_models/` contains four PCA variants and a fitted K-Means analysis pipeline.
+
+## How to run parts separately
+
+These commands use `python` if the virtual environment is active; otherwise substitute `.venv/bin/python` on Linux/macOS or `.\.venv\Scripts\python.exe` on Windows.
+
+| Action | Command | Result |
+|---|---|---|
+| Full research pipeline (without pytest) | `python run.py all` | Rebuild dataset, experiments 1–3, figures, reports |
+| Rebuild the ten-feature data | `python run.py data` | `data/processed/panel.csv` and data manifest |
+| **Exp 1** — Supervised comparison | `python run.py exp1` | Model metrics, predictions, saved models |
+| **Exp 2** — Public-data ablation, PCA, K-Means | `python run.py exp2` | Feature comparison, PCA and cluster tables |
+| **Exp 3** — Generalization and overfitting | `python run.py exp3` | Split-score gaps, tree complexity and per-stock/year metrics; run Exp 1 first |
+| Regenerate every graph without retraining | `python run.py figures` | 42 PNG/PDF files from computed tables; requires Exp 1–3 outputs |
+| Run only automated unit/integration checks | `python run.py verify` | pytest suite; requires included artifacts |
+| Recreate and verify absolutely everything | `python run.py verify --full` | **Recommended single grader command** |
+| View help | `python run.py --help` | CLI options |
+
+**Recommended individual graphs:**
+
+- Classification strength: `outputs/figures/exp1_ap_horizons.png`.
+- Precision-recall curves: `exp1_precision_recall_up_30.png`, `exp1_precision_recall_down_30.png`.
+- Confusion matrices: `exp1_confusion_up_30.png`, `exp1_confusion_down_30.png`.
+- Public-information ablation: `exp2_feature_ablation.png`.
+- PCA effect and variance: `exp2_pca_performance.png`, `exp2_pca_variance.png`.
+- K-Means clusters: `exp2_kmeans_pca_scatter.png`.
+- Overfitting: `exp3_train_validation_test.png`, `exp3_forest_complexity.png`.
+
+Run `python run.py figures` to reproduce **all** named plots. Each also has a PDF version for direct insertion in the ACM paper. Use the figure manifest for additional filenames and explanatory captions.
+
+## What is a reversal?
+
+The 20-trading-day *prior* adjusted-price movement must be **at least +5% or at most −5%**. Within the *next* H trading sessions, a reversal is labeled `1` if price moves by **at least 8% in the opposite direction** from the prediction-date adjusted close. The four H windows are 10, 20, 30, 60. No eligible trend or incomplete H windows → no label. These thresholds were selected as consistent operational research definitions, not proven economic constants.
+
+The classifier predicts the **probability of a qualifying event occurring in a specified horizon**, not the future price, the timing of a move, short interest, or trading profitability.
+
+## The three experiments
+
+1. **Supervised classification:** Logistic Regression vs Random Forest; four horizons × both reversal directions; complete classification metrics and baselines.
+2. **Public-data ablation and PCA:** stock-only vs +SPY/QQQ vs +VIX, plus original features vs five PCA components; K-Means cluster analysis is descriptive support inside this experiment, **not a fourth predictive model**.
+3. **Overfitting and generalization:** training/validation/test performance, forest complexity (shallow / moderate / unconstrained), results by stock and calendar year, with leakage-safe preprocessing.
+
+## Reproduction and experimental integrity
+
+- Source data: `data/raw/` (original provided stock, ETF and VIX CSV snapshots; plus unused historical Fama–French factor files).
+- A single consolidated `data/processed/panel.csv` is **generated** from raw data, never used as a replacement for missing originals.
+- Time split: train **2018–2022**, validation **2023–2024**, hold-out test **2025–2026**. Purge observations whose *future target window* crosses a split boundary. Do not shuffle adjacent stock dates.
+- Model and threshold selection occurs on training/validation periods only. Test data is not used to select parameters. Missing feature values are imputed using training-only medians. PCA and K-Means are fitted on training inputs only. Fixed random seed: **42**.
+- `data/processed/data_manifest.json` stores original source-file SHA-256 checksums. Every major result in the final paper should come from regenerated `outputs/` files.
+- Full methodology, equations and cautionary notes: `docs/METHODOLOGY.md`.
+- Dataset sources, VIX/Fama–French treatment, and excluded large SEC archives: `docs/DATA_SOURCES.md`.
+- Suggested ACM paper structure and references: `docs/PAPER_GUIDE.md`, `docs/REFERENCES.bib`.
+
+## Submitted package structure
+
+```text
+run.py                          # Unified CLI
+reversalwatch/                  # Five small, documented Python modules
+  data.py                       # Clean, engineer, label, purge
+  models.py                     # LR, RF, metrics, chronological validation
+  experiments.py                # Ablation, PCA, K-Means, generalization
+  plots.py                      # Headless Matplotlib plots
+  report.py                     # Auto-generated written results
+scripts/setup.sh, setup.ps1     # Automatic local environment setup
+scripts/verify_all.sh/.ps1     # Optional one-command wrappers
+requirements.txt               # Versions used in completed verification
+README.md                       # This file
+LICENSE                         # MIT license for project code
+data/raw/                       # Original required CSV snapshots
+data/processed/                 # Regenerated CSV/manifest
+artifacts/models/              # Rebuildable trusted model files
+outputs/figures/               # Research PNG/PDF figures
+outputs/tables/                # Complete numeric comparisons
+outputs/reports/               # Computed findings
+tests/                         # 100+ automated pytest tests
+docs/                          # Source, methodology, paper, troubleshooting, screenshots
 ```
 
-The ZIP includes precomputed outputs, so rebuilding is optional just to demo the UI. Training uses a fixed 42 seed. Models are stored as joblib files and should only be opened from **trusted ZIPs** (never load arbitrary serialized model files).
+There are **no ZIPs nested inside this repository**. The single outer ZIP is a course-submission / repository-transfer artifact. The existing Git repo's `.git` directory should remain intact when replacing its tracked contents. See `docs/REPOSITORY_REPLACEMENT.md` for the high-level safety policy; step-by-step terminal commands should be followed one at a time.
 
-## Stock universe
+## Screenshot walkthrough
 
-10 stocks: NVDA, AMD, AVGO, MSFT, **GOOG** (Class C rather than the previously planned GOOGL), AMZN, META, AAPL, TSLA, INTC. SPY, QQQ, DIA provide market benchmarks, not extra prediction targets.
+The file `docs/screenshots/verification_terminal.png` contains a captured example of the **real** project verification command and its successful output, for the professor's requested illustrated readme. No screenshots of a browser are necessary because this project has no UI. The standard sequence shown is environment setup → `verify --full` → output generation. Screen appearance varies between operating systems.
 
-Stock CSVs supplied by user span January 2018 through November 6, 2026. The FRED VIX file ends November 5, 2026; its latest prior observation is used for subsequent dates. Source French factor CSVs end September 2026 and are excluded from the trained predictor due to data-availability timing uncertainty.
-
-## What the model actually predicts
-
-A stock must show at least **+5% or −5% change over the prior 20 trading sessions**. If upward, event=1 when the adjusted closing price falls **8% or more** below its prediction-date adjusted close at any point in the next H trading sessions. If downward, event=1 when the stock rises **8% or more**. H ∈ {10,20,30,60} trading days. Neutral trends yield no directional prediction. Thresholds are declared research choices, not industry truths.
-
-This models an **event occurring at any point within a future window**, rather than predicting the exact future price or the reversal date.
-
-## Stock-positioning and API availability
-
-The project retains FINRA Consolidated NMS five-day examples, including the correct short-sale-volume ratio (short volume / FINRA reported total volume). These do **NOT** measure outstanding short interest, and are NOT used as training features due to insufficient historical observations.
-
-- `scripts/fetch_finra_bulk.py`: downloads public Consolidated NMS daily files starting in Aug 2018, filters the 10 tickers, and appends results. Internet required; retry/error logs are created.
-- `scripts/fetch_finra.py`: authenticates to FINRA using OAuth Client ID + Client Secret from `.env`, probes datasets only as your account permits. The consolidated short interest API may be limited to OTC securities.
-- `scripts/fetch_nasdaq.py`: probes Nasdaq Data Link premium NSHRT. If not entitled, it exits without pretending it succeeded.
-- SEC 13F: the provided compact selected-security extracts include only partially matched filing dates; these are **descriptive**, not verified institutional ownership percentages and not model inputs. Access/aggregation and amendments must be fully reconciled before training with them.
-
-To refresh an authenticated source:
-
-```bash
-cp .env.example .env
-# Edit .env locally with your own API credentials (NEVER commit this file)
-python scripts/fetch_finra.py --dataset consolidatedShortInterest
-python scripts/fetch_nasdaq.py
-# Public FINRA historical consolidated NMS, potentially thousands of requests:
-python scripts/fetch_finra_bulk.py --start 2018-08-01 --end 2026-11-06 --dry-run
-```
-
-**Never distribute personal API credentials or premium data without permissions.** If you publish this on GitHub, review licensing for user-supplied Yahoo-style CSVs and other original data files before pushing.
-
-## Course paper / presentation
-
-Use `docs/METHODOLOGY.md` and `docs/REFERENCES.md` for academic discussion of motivation, related work, formulas, algorithms, results, confounding factors and limitations. The main experiment compares models and data-feature groups using the same chronological periods. The application uses historical *actual observed labels*, not fabricated success rates.
-
-AI assistance disclosure: A large language model was used to assist with project architecture, software code, documentation, methodology, and tests. Verify and attribute such assistance according to the course academic-integrity policy. Run and inspect the code and experimental results yourself before submission.
+![Captured output of the successful one-command full project verification](docs/screenshots/verification_terminal.png)
 
 ## Troubleshooting
 
-- `ModuleNotFoundError`: activate `.venv`, then `pip install -r requirements.txt`.
-- `Port 8501 already in use`: run `streamlit run app.py --server.port 8502`, and adjust SSH forwarding accordingly.
-- No browser on remote machine: use SSH port forwarding above; do not expose the service publicly.
-- Models/data missing: run the four `python -m reversalwatch...` commands above.
-- API returns 401/403/402: verify credentials and subscription; offline included dataset remains usable.
-- Long SEC 13F processing: use the included compact extracts for descriptive analysis; do not bundle gigabytes of original data in a Git repository.
-- Results differ across platforms: check your pinned versions and scikit-learn serialization compatibility; models can be regenerated from raw CSVs using the packaged scripts.
+See **`docs/TROUBLESHOOTING.md`** for Python versions, dependency problems, missing source files, operating-system paths, unsupported joblib files, and headless plotting. The setup script never downloads market data or asks for credentials.
+
+## Academic and financial limitations
+
+The ten chosen companies are not a random sample of the market. Nearby dated observations share overlapping forecast windows; multiple correct stock-date flags are *not* independent trades. No slippage, execution cost, borrowing fee, position constraints, trading rules, or economic returns are simulated. VIX and public returns **do not reveal actual hedge-fund positions**. This project is research/education, not financial advice.
+
+**AI assistance acknowledgement:** AI tools contributed to code organization, implementation, tests, and documentation. The project author should review and understand the entire codebase, verify results, and follow the course policy for acknowledging tool use in the final submission.
