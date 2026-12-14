@@ -1,135 +1,480 @@
-# ReversalWatch: Stock Price Reversal Prediction (Terminal Research Edition)
+# Stock Reversal Predictor ML Project - ReversalWatch
 
-**CSS 486 Machine Learning · reproducible, offline, terminal-only undergraduate research project**
+**Predicting stock-price reversals using public market data**
 
-This research evaluates whether ten publicly available market indicators can help classify large upward and downward stock-price reversals in ten technology stocks. **No frontend, Streamlit, browser, server, port-forwarding, authentication, or API key is required.** All charts and tables are saved locally. The project uses **three main experiments**, **two supervised classifiers** (Logistic Regression and Random Forest), **PCA** for dimensionality reduction, and **K-Means** as supporting unsupervised analysis.
+ReversalWatch studies whether historical stock prices, trading volume, and public market indicators can help identify large price reversals in ten technology stocks. It compares **Logistic Regression** and **Random Forest**, uses **Principal Component Analysis (PCA)** to reduce features, and uses **K-Means** to group similar market observations.
 
-## START HERE — 3 steps for the grader
+The project has **three experiments**, **ten input features**, and **four prediction windows** (10, 20, 30, and 60 trading days). It runs entirely from a terminal and saves tables and charts to files. No website, API key, or database is needed.
 
-**Prerequisites:** 64-bit Python **3.11, 3.12, or 3.13**, Internet access *once* to install Python packages, and approximately 250 MB free disk space. After setup, **all experimental data are local**. Python 3.15 is not a verified target for this package. Open a terminal in the extracted repository directory.
+## Contents
 
-### 1. Create a working environment (one command)
+- [Requirements](#requirements)
+- [Setup](#setup)
+- [Commands](#commands)
+- [Experiments and results](#experiments-and-results)
+- [Datasets](#datasets)
+- [Outputs and project structure](#outputs-and-project-structure)
+- [Troubleshooting](#troubleshooting)
+- [References and license](#references-and-license)
 
-**Linux / macOS:**
+## Requirements
+
+| Item | Requirement |
+|---|---|
+| Python | **Python 3.12 (64-bit) is strongly recommended.** It was used for fully verified runs on Windows and the UWB Linux server (Python 3.12.16). Python 3.11 or 3.13 may also work but have not been fully verified on every operating system. The school server's default Python 3.15.2 is not supported by this setup. |
+| Operating system | **Recommended: UWB Linux remote server**. Windows 10/11 and macOS are also supported setup options. |
+| Python packages | NumPy 2.3.5, pandas 2.2.3, SciPy 1.17.0, scikit-learn 1.8.0, Matplotlib 3.10.8, joblib 1.5.3, pytest 9.0.2 |
+
+Python does not need to be compiled. The setup scripts create an isolated `.venv` environment and install all packages from `requirements.txt`. **All required historical datasets are included** in the submitted project ZIP under `data`.
+
+## Setup
+
+**Recommended: Use the UWB Linux machine / remote server.** The Linux steps below was successfully tested on the school server with Python 3.12.16. It rebuilt all three experiments and generated figures and passed all **104 automated tests**. The Windows and macOS instructions are available for local runs.
+
+Transfer and extract the project ZIP on the machine where you will run the program. Run project commands from the extracted folder containing `run.py` (not from its parent directory). 
+
+### Linux — Bash (recommended: school Linux machine / remote server)
+
+Use this section when running the project on a **UWB Linux server** (for example, through VS Code Remote SSH). You do not need administrator (`sudo`) privileges, Git, or a system-wide Python installation. 
+
+**1. Transfer and extract the project ZIP, then open the project folder.** 
+
+Copy the ZIP or its extracted contents to the school server. Make sure `run.py`, `requirements.txt`, `scripts/`, and `data/` are directly inside the project folder—not inside an additional nested folder.
+
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img1.png" alt="Linux setup output" width="200">
+    </td>
+  </tr>
+</table>
+
+Open a Linux terminal in that folder. Replace the example path below with the actual location of the extracted project:
+
+```bash
+cd ~/ReversalWatch-Linux-Test
+pwd
+test -f run.py && echo "Project folder OK"
+```
+
+Expected: the absolute folder path followed by **`Project folder OK`**.
+
+**2. Check the available Python version.**
+
+```bash
+python3 --version
+python3.12 --version
+command -v python3.12
+```
+
+If `python3 --version` returns `Python 3.15.2`, and `python3.12` returns `command not found`, move to **Step 3**. If `python3.12` already reports `Python 3.12.x`, **skip Step 3.** Do not use Python 3.15 to run the project.
+
+**3. Install Python 3.12 using [uv]** (https://docs.astral.sh/uv/getting-started/installation/). Paste the following command in terminal:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Expected: `everything's installed!`, usually with the `uv` executable placed in `~/.local/bin`.
+
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img2.png" alt="Linux setup output" width="600">
+    </td>
+  </tr>
+</table>
+
+Then install Python 3.12:
+
+```bash
+~/.local/bin/uv python install 3.12
+```
+
+Expected: a message such as `Installed Python 3.12.16`.
+
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img3.png" alt="Linux setup output" width="500">
+    </td>
+  </tr>
+</table>
+
+Check that the shell can find the newly installed Python:
+
+```bash
+python3.12 --version
+command -v python3.12
+```
+
+Expected: `Python 3.12.x` and a path similar to `~/.local/bin/python3.12`. If `python3.12` is still not found in the current terminal after installation, run `export PATH="$HOME/.local/bin:$PATH"` and repeat these two checks (or open a new terminal).
+
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img4.png" alt="Linux setup output" width="400">
+    </td>
+  </tr>
+</table>
+
+**4. Create the environment and install all Python packages using the project setup script.** 
+
+**Do not manually create `.venv`**; the provided script handles that for you.
+
 ```bash
 bash scripts/setup.sh
 ```
-**Windows PowerShell:**
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+Many downloads will appear:
+
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img5.png" alt="Linux setup output" width="500">
+    </td>
+  </tr>
+</table>
+
+Expected: package installation completes, followed by:
+
+```text
+Setup OK: core imports succeeded
+Environment installed.
 ```
-This creates a project-local `.venv`, installs dependency versions from `requirements.txt`, and tests the imports. It does not require activating the environment.
 
-### 2. Run EVERYTHING and validate it (one command)
+The script installs the packages from `requirements.txt` into the project-local `.venv` environment. You do not need to activate it manually.
 
-**Linux / macOS:**
+**5. Check the Python environment and installed packages.**
+
+```bash
+.venv/bin/python --version
+.venv/bin/python -m pip check
+```
+
+Expected:
+
+```text
+Python 3.12.x
+No broken requirements found.
+```
+
+**6. Rebuild all experiments and run all automated tests.**
+
 ```bash
 .venv/bin/python run.py verify --full
 ```
-**Windows PowerShell:**
-```powershell
-.\.venv\Scripts\python.exe run.py verify --full
-```
-The single command **rebuilds the source-data panel, runs all three experiments, generates every plot, checks all saved models/CSV/PNG/PDF files, and runs the entire pytest suite**. Success ends with `FULL VERIFICATION PASSED.` Errors exit with a nonzero return code. There are no separate manual tests to run.
 
-### 3. Open the results
+This reconstructs the dataset from the included raw files, runs all three experiments, regenerates the figures and tables, audits the saved outputs, and runs pytest. There should be **21 figures** saved as **42 PNG/PDF files** and **104 passed tests**.
 
-- **Figures:** `outputs/figures/` — **21 figures**, saved as PNG *and* PDF (42 files).
-- **Tables:** `outputs/tables/` — model comparison, ablation, PCA, K-Means, overfitting and yearly/stock analysis as CSV.
-- **Auto-written research summary:** `outputs/reports/RESULTS_SUMMARY.md`.
-- **Figure descriptions:** `outputs/tables/FIGURE_MANIFEST.csv`.
-- **Models:** `artifacts/models/` — 16 supervised models (2 models × 2 directions × 4 horizons); `artifacts/supplementary_models/` contains four PCA variants and a fitted K-Means analysis pipeline.
-
-## How to run parts separately
-
-These commands use `python` if the virtual environment is active; otherwise substitute `.venv/bin/python` on Linux/macOS or `.\.venv\Scripts\python.exe` on Windows.
-
-| Action | Command | Result |
-|---|---|---|
-| Full research pipeline (without pytest) | `python run.py all` | Rebuild dataset, experiments 1–3, figures, reports |
-| Rebuild the ten-feature data | `python run.py data` | `data/processed/panel.csv` and data manifest |
-| **Exp 1** — Supervised comparison | `python run.py exp1` | Model metrics, predictions, saved models |
-| **Exp 2** — Public-data ablation, PCA, K-Means | `python run.py exp2` | Feature comparison, PCA and cluster tables |
-| **Exp 3** — Generalization and overfitting | `python run.py exp3` | Split-score gaps, tree complexity and per-stock/year metrics; run Exp 1 first |
-| Regenerate every graph without retraining | `python run.py figures` | 42 PNG/PDF files from computed tables; requires Exp 1–3 outputs |
-| Run only automated unit/integration checks | `python run.py verify` | pytest suite; requires included artifacts |
-| Recreate and verify absolutely everything | `python run.py verify --full` | **Recommended single grader command** |
-| View help | `python run.py --help` | CLI options |
-
-**Recommended individual graphs:**
-
-- Classification strength: `outputs/figures/exp1_ap_horizons.png`.
-- Precision-recall curves: `exp1_precision_recall_up_30.png`, `exp1_precision_recall_down_30.png`.
-- Confusion matrices: `exp1_confusion_up_30.png`, `exp1_confusion_down_30.png`.
-- Public-information ablation: `exp2_feature_ablation.png`.
-- PCA effect and variance: `exp2_pca_performance.png`, `exp2_pca_variance.png`.
-- K-Means clusters: `exp2_kmeans_pca_scatter.png`.
-- Overfitting: `exp3_train_validation_test.png`, `exp3_forest_complexity.png`.
-
-Run `python run.py figures` to reproduce **all** named plots. Each also has a PDF version for direct insertion in the ACM paper. Use the figure manifest for additional filenames and explanatory captions.
-
-## What is a reversal?
-
-The 20-trading-day *prior* adjusted-price movement must be **at least +5% or at most −5%**. Within the *next* H trading sessions, a reversal is labeled `1` if price moves by **at least 8% in the opposite direction** from the prediction-date adjusted close. The four H windows are 10, 20, 30, 60. No eligible trend or incomplete H windows → no label. These thresholds were selected as consistent operational research definitions, not proven economic constants.
-
-The classifier predicts the **probability of a qualifying event occurring in a specified horizon**, not the future price, the timing of a move, short interest, or trading profitability.
-
-## The three experiments
-
-1. **Supervised classification:** Logistic Regression vs Random Forest; four horizons × both reversal directions; complete classification metrics and baselines.
-2. **Public-data ablation and PCA:** stock-only vs +SPY/QQQ vs +VIX, plus original features vs five PCA components; K-Means cluster analysis is descriptive support inside this experiment, **not a fourth predictive model**.
-3. **Overfitting and generalization:** training/validation/test performance, forest complexity (shallow / moderate / unconstrained), results by stock and calendar year, with leakage-safe preprocessing.
-
-## Reproduction and experimental integrity
-
-- Source data: `data/raw/` (original provided stock, ETF and VIX CSV snapshots; plus unused historical Fama–French factor files).
-- A single consolidated `data/processed/panel.csv` is **generated** from raw data, never used as a replacement for missing originals.
-- Time split: train **2018–2022**, validation **2023–2024**, hold-out test **2025–2026**. Purge observations whose *future target window* crosses a split boundary. Do not shuffle adjacent stock dates.
-- Model and threshold selection occurs on training/validation periods only. Test data is not used to select parameters. Missing feature values are imputed using training-only medians. PCA and K-Means are fitted on training inputs only. Fixed random seed: **42**.
-- `data/processed/data_manifest.json` stores original source-file SHA-256 checksums. Every major result in the final paper should come from regenerated `outputs/` files.
-- Full methodology, equations and cautionary notes: `docs/METHODOLOGY.md`.
-- Dataset sources, VIX/Fama–French treatment, and excluded large SEC archives: `docs/DATA_SOURCES.md`.
-- Suggested ACM paper structure and references: `docs/PAPER_GUIDE.md`, `docs/REFERENCES.bib`.
-
-## Submitted package structure
+The final lines should include:
 
 ```text
-run.py                          # Unified CLI
-reversalwatch/                  # Five small, documented Python modules
-  data.py                       # Clean, engineer, label, purge
-  models.py                     # LR, RF, metrics, chronological validation
-  experiments.py                # Ablation, PCA, K-Means, generalization
-  plots.py                      # Headless Matplotlib plots
-  report.py                     # Auto-generated written results
-scripts/setup.sh, setup.ps1     # Automatic local environment setup
-scripts/verify_all.sh/.ps1     # Optional one-command wrappers
-requirements.txt               # Versions used in completed verification
-README.md                       # This file
-LICENSE                         # MIT license for project code
-data/raw/                       # Original required CSV snapshots
-data/processed/                 # Regenerated CSV/manifest
-artifacts/models/              # Rebuildable trusted model files
-outputs/figures/               # Research PNG/PDF figures
-outputs/tables/                # Complete numeric comparisons
-outputs/reports/               # Computed findings
-tests/                         # 100+ automated pytest tests
-docs/                          # Source, methodology, paper, troubleshooting, screenshots
+Artifact audit PASSED
+104 passed in ...s
+FULL VERIFICATION PASSED.
+```
+<table>
+  <tr>
+    <td>
+      <img src="docs\screenshots\img6.png" alt="Linux setup output" width="1000">
+    </td>
+  </tr>
+</table>
+
+The time will vary by machine. **`FULL VERIFICATION PASSED.`** is the confirmation that the complete reproduction succeeded.
+
+**7. Inspect a generated figure.**
+
+```bash
+ls outputs/figures/*.png | head
+xdg-open outputs/figures/exp1_ap_horizons.png
 ```
 
-There are **no ZIPs nested inside this repository**. The single outer ZIP is a course-submission / repository-transfer artifact. The existing Git repo's `.git` directory should remain intact when replacing its tracked contents. See `docs/REPOSITORY_REPLACEMENT.md` for the high-level safety policy; step-by-step terminal commands should be followed one at a time.
+The first command lists saved PNG figures. Expand `outputs/figures/` in Explorer and open `exp1_ap_horizons.png` or `exp1_ap_horizons.pdf` directly. Figures are in `outputs/figures/`, tables in `outputs/tables/`, and the results summary in `outputs/reports/RESULTS_SUMMARY.md`.
 
-## Screenshot walkthrough
+---
 
-The file `docs/screenshots/verification_terminal.png` contains a captured example of the **real** project verification command and its successful output, for the professor's requested illustrated readme. No screenshots of a browser are necessary because this project has no UI. The standard sequence shown is environment setup → `verify --full` → output generation. Screen appearance varies between operating systems.
+### Windows — PowerShell
 
-![Captured output of the successful one-command full project verification](docs/screenshots/verification_terminal.png)
+**1. Open the extracted project folder.** In VS Code, select **File → Open Folder**, choose the folder containing `run.py`, and open **Terminal → New Terminal** (PowerShell). Check the location:
+
+```powershell
+Get-Location
+Test-Path .\run.py
+```
+
+Expected: `True` from the second command.
+
+**2. Check Python.** If Python is not installed, get it from [python.org](https://www.python.org/downloads/), then reopen PowerShell:
+
+```powershell
+Get-Command python, py -ErrorAction SilentlyContinue | Select-Object Name, Source
+```
+
+The setup script can find common Windows Python installations even if `py` is unavailable.
+
+**3. Create the environment and install packages.**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+Expected: `Setup OK` and `Setup complete`. This installs packages **inside `.venv` only**.
+
+**4. Check the environment.**
+
+```powershell
+& .\.venv\Scripts\python.exe --version
+& .\.venv\Scripts\python.exe -m pip check
+```
+
+Expected: the environment's Python version and `No broken requirements found.`
+
+**5. Rebuild all results and run all tests.**
+
+```powershell
+& .\.venv\Scripts\python.exe run.py verify --full
+```
+
+Expected: `Artifact audit PASSED`, passing tests, and `FULL VERIFICATION PASSED.`
+
+**6. Open a generated chart.**
+
+```powershell
+Get-ChildItem .\outputs\figures\*.png | Select-Object -First 10 Name
+Invoke-Item .\outputs\figures\exp1_ap_horizons.png
+```
+
+Figures are saved in `outputs/figures/`; tables are in `outputs/tables/`.
+
+### macOS — Terminal
+
+**1. Extract the project ZIP.** Open Terminal and change to the extracted folder containing `run.py`. Replace the example path with the actual folder location:
+
+```bash
+cd "/path/to/extracted/Stock-Market-Reversal-Prediction"
+pwd
+test -f run.py && echo "Project folder OK"
+```
+
+Expected: `Project folder OK`. You can drag the folder from Finder into Terminal to enter its path.
+
+**2. Check Python.** If Python is missing, install it from [python.org](https://www.python.org/downloads/macos/):
+
+```bash
+python3.12 --version
+uname -m
+```
+
+If `python3.12` is unavailable, check `python3 --version`. `uname -m` shows `arm64` or `x86_64`.
+
+**3. Create the environment and install packages.**
+
+```bash
+bash scripts/setup.sh
+```
+
+Expected: `Setup OK: core imports succeeded` and `Environment installed`.
+
+**4. Check the environment.**
+
+```bash
+.venv/bin/python --version
+.venv/bin/python -m pip check
+```
+
+Expected: the environment's Python version and `No broken requirements found.`
+
+**5. Rebuild all results and run all tests.**
+
+```bash
+.venv/bin/python run.py verify --full
+```
+
+Expected: `Artifact audit PASSED`, passing tests, and `FULL VERIFICATION PASSED.`
+
+**6. Open a generated chart.**
+
+```bash
+ls outputs/figures/*.png | head
+open outputs/figures/exp1_ap_horizons.png
+```
+
+## Commands
+
+All commands must be run from the project's root directory, which contains `run.py`. Complete the environment setup instructions above before running these commands.
+
+### Reproducing All Results
+
+The recommended method is to rebuild the entire project and run its automated tests using a single command.
+
+**Linux (school server) / macOS:**
+
+```bash
+.venv/bin/python run.py verify --full
+```
+
+**Windows (PowerShell):**
+
+```powershell
+& .\.venv\Scripts\python.exe run.py verify --full
+```
+
+This command automatically:
+
+1. Reconstructs the processed dataset from the included original CSV files.
+2. Runs all three machine learning experiments.
+3. Trains and saves the required models.
+4. Regenerates the results tables and research figures.
+5. Checks that the expected output files were created.
+6. Executes the automated test suite.
+
+A successful run ends with output similar to:
+
+```text
+Artifact audit PASSED
+104 passed in ...s
+FULL VERIFICATION PASSED.
+```
+
+The exact execution time will vary by machine. `FULL VERIFICATION PASSED.` confirms that the full reproduction and verification process completed successfully.
+
+### Running Individual Components
+
+The following commands allow individual parts of the project to be reproduced without rerunning the entire pipeline.
+
+| Action | Linux / macOS | Windows PowerShell |
+|---|---|---|
+| Rebuild all results without tests | `.venv/bin/python run.py all` | `& .\.venv\Scripts\python.exe run.py all` |
+| Reconstruct the processed dataset | `.venv/bin/python run.py data` | `& .\.venv\Scripts\python.exe run.py data` |
+| Experiment 1: Model comparison | `.venv/bin/python run.py exp1` | `& .\.venv\Scripts\python.exe run.py exp1` |
+| Experiment 2: Feature analysis, PCA, and K-Means | `.venv/bin/python run.py exp2` | `& .\.venv\Scripts\python.exe run.py exp2` |
+| Experiment 3: Overfitting and generalization | `.venv/bin/python run.py exp3` | `& .\.venv\Scripts\python.exe run.py exp3` |
+| Regenerate figures and results summary | `.venv/bin/python run.py figures` | `& .\.venv\Scripts\python.exe run.py figures` |
+| Run automated tests | `.venv/bin/python run.py verify` | `& .\.venv\Scripts\python.exe run.py verify` |
+| Display command help | `.venv/bin/python run.py --help` | `& .\.venv\Scripts\python.exe run.py --help` |
+
+**Important:** Individual experiments require the processed dataset to exist. Experiment 3 also depends on Experiment 1's results, and figure generation requires the experiment output tables. For a fresh installation, use `verify --full` to ensure every dependency is generated in the correct order.
+
+### Generated Results
+
+All results are saved automatically to the following directories:
+
+| Directory | Contents |
+|---|---|
+| `data/processed/` | Reconstructed dataset and related metadata |
+| `artifacts/models/` | Trained supervised learning models |
+| `artifacts/supplementary_models/` | PCA and K-Means models |
+| `outputs/tables/` | Experiment results, evaluation metrics, and predictions |
+| `outputs/figures/` | Generated research figures in PNG and PDF formats |
+| `outputs/reports/RESULTS_SUMMARY.md` | Automatically generated results summary |
+
+The complete pipeline produces **21 research figures**, each saved in PNG and PDF formats, alongside the experiment tables and saved models.
+
+To view a figure in VS Code, navigate to `outputs/figures/` in the Explorer and open the desired PNG or PDF file.
+
+All required input datasets are included in `data/raw/`. No external API keys, database connections, or additional dataset downloads are required to reproduce the results.
+
+
+## Experiments and results
+
+### Experiment 1 — Supervised model comparison
+
+Compare **Logistic Regression** (a linear probability classifier) with **Random Forest** (an ensemble of decision trees) for both reversal directions and all four forecast windows.
+
+Report **accuracy, precision, recall, F1, ROC AUC, average precision (AP), Brier score, and confusion matrices**. The no-skill AP reference is the fraction of eligible observations that reversed. AP measures how well predictions rank reversal events; it is **not** classification accuracy.
+
+### Experiment 2 — Public market indicators, PCA, and K-Means
+
+Compare models trained on the **same observations** using three input sets: six stock-specific indicators; those six plus SPY and QQQ momentum; and all ten, including VIX and its five-day change. This measures whether wider market information helps beyond the stock's own price and volume.
+
+**PCA** reduces ten features to five components; their effect on model performance is evaluated. **K-Means** groups observations with similar market characteristics. Cluster sizes and reversal frequencies are reported; K-Means does not directly predict reversals.
+
+### Experiment 3 — Overfitting and generalization
+
+Compare training, validation, and test performance and evaluate Random Forest settings with different tree complexity. Large differences between training and later-period results may indicate **overfitting**. Results by stock and test year show whether performance is concentrated in particular companies or periods.
+
+### Example: 30-trading-day results
+
+These are historical test results and can be regenerated from the included datasets.
+
+| Reversal | Classifier | Test AP | Event-rate baseline | Test F1 |
+|---|---|---:|---:|---:|
+| Upward | Logistic Regression | 0.763 | 0.553 | 0.710 |
+| Upward | Random Forest | 0.734 | 0.553 | 0.713 |
+| Downward | Logistic Regression | 0.523 | 0.390 | 0.574 |
+| Downward | Random Forest | 0.515 | 0.390 | 0.558 |
+
+Full results are in [`outputs/tables/exp1_model_metrics.csv`](outputs/tables/exp1_model_metrics.csv), [`exp2_ablation_pca.csv`](outputs/tables/exp2_ablation_pca.csv), and [`exp3_generalization_gaps.csv`](outputs/tables/exp3_generalization_gaps.csv).
+
+## Datasets
+
+**All required datasets are included in the project ZIP**, so no external data downloads are needed to reproduce the results. The original CSV files are not changed by the pipeline.
+
+| Dataset | Included file/folder | Purpose |
+|---|---|---|
+| Ten technology stocks | [`data/raw/stocks/`](data/raw/stocks/) — `AAPL`, `AMD`, `AMZN`, `AVGO`, `GOOG`, `INTC`, `META`, `MSFT`, `NVDA`, `TSLA` (`.csv`) | Prices, trading volume, reversal labels |
+| S&P 500 ETF | [`data/raw/benchmarks/SPY.csv`](data/raw/benchmarks/SPY.csv) | Broad-market momentum |
+| Nasdaq-100 ETF | [`data/raw/benchmarks/QQQ.csv`](data/raw/benchmarks/QQQ.csv) | Technology-heavy market momentum |
+| Dow Jones ETF | [`data/raw/benchmarks/DIA.csv`](data/raw/benchmarks/DIA.csv) | Reference dataset; not a model input |
+| VIX | [`data/raw/market/VIXCLS.csv`](data/raw/market/VIXCLS.csv) | Expected market volatility |
+| Short-term reversal factor | [`data/raw/supplementary/F-F_ST_Reversal_Factor_daily.csv`](data/raw/supplementary/F-F_ST_Reversal_Factor_daily.csv) | Supplementary research data |
+| Long-term reversal factor | [`data/raw/supplementary/F-F_LT_Reversal_Factor_Daily.csv`](data/raw/supplementary/F-F_LT_Reversal_Factor_Daily.csv) | Supplementary research data |
+| Momentum factor | [`data/raw/supplementary/F-F_Momentum_Factor_daily.csv`](data/raw/supplementary/F-F_Momentum_Factor_daily.csv) | Supplementary research data |
+
+Stock histories cover **January 2, 2018–November 6, 2026**: 2,225 dates per stock, or **22,250 stock-day rows** before filtering. VIX ends November 5, 2026; missing VIX observations use the most recent available earlier value. The academic factor files are supplementary and **not classifier inputs**.
+
+Public source references: [FRED VIXCLS](https://fred.stlouisfed.org/series/VIXCLS) and [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html). The included copies, not live downloads, are used for reproducible results. 
+
+## Outputs and project structure
+
+| Location | Contents |
+|---|---|
+| [`data/raw/`](data/raw/) | Original included CSV datasets |
+| [`data/processed/`](data/processed/) | Ten-feature dataset and data manifest/checksums |
+| [`artifacts/models/`](artifacts/models/) | 16 trained supervised models |
+| [`artifacts/supplementary_models/`](artifacts/supplementary_models/) | Four PCA classifiers and one K-Means pipeline |
+| [`outputs/figures/`](outputs/figures/) | 21 figures, each PNG and PDF (42 files) |
+| [`outputs/tables/`](outputs/tables/) | Numerical results, predictions, and figure list |
+| [`outputs/reports/RESULTS_SUMMARY.md`](outputs/reports/RESULTS_SUMMARY.md) | Generated results summary |
+| `reversalwatch/` | Data preparation, models, experiments, plotting, and reporting source code |
+| `scripts/` | Windows and macOS/Linux setup and verification helpers |
+| `tests/` | Automated tests |
+
+### Selected figures
+
+| Subject | Saved figure |
+|---|---|
+| AP across forecast windows | [`exp1_ap_horizons.png`](outputs/figures/exp1_ap_horizons.png) |
+| Upward/downward precision-recall | `exp1_precision_recall_up_30.png`, `exp1_precision_recall_down_30.png` |
+| Confusion matrices | `exp1_confusion_up_30.png`, `exp1_confusion_down_30.png` |
+| Market-data ablation | [`exp2_feature_ablation.png`](outputs/figures/exp2_feature_ablation.png) |
+| PCA performance and variance | `exp2_pca_performance.png`, `exp2_pca_variance.png` |
+| K-Means visualization | [`exp2_kmeans_pca_scatter.png`](outputs/figures/exp2_kmeans_pca_scatter.png) |
+| Overfitting analysis | [`exp3_forest_complexity.png`](outputs/figures/exp3_forest_complexity.png) |
+
+All figure names and captions are listed in [`outputs/tables/FIGURE_MANIFEST.csv`](outputs/tables/FIGURE_MANIFEST.csv).
 
 ## Troubleshooting
 
-See **`docs/TROUBLESHOOTING.md`** for Python versions, dependency problems, missing source files, operating-system paths, unsupported joblib files, and headless plotting. The setup script never downloads market data or asks for credentials.
+| Problem | Solution |
+|---|---|
+| `python3.12` not found on the school Linux server | Follow **Linux Setup, Step 3** to install uv and Python 3.12 in your user account. If Python is still not found afterward, use `export PATH="$HOME/.local/bin:$PATH"` or open a new terminal. |
+| `python` missing on Windows or macOS | Install Python 3.12 from [python.org](https://www.python.org/downloads/) and reopen the terminal. `py` is optional on Windows. |
+| Setup reports an unsupported Python version (such as 3.15) | Use Python 3.12 as shown in the Linux setup above; rename or remove only `.venv` if it was created using an unsupported version, then rerun `bash scripts/setup.sh`. |
+| Linux `venv` / `ensurepip` missing | Install the virtual-environment package matching the selected Python version (for example, `python3.12-venv` on Ubuntu when using 3.12). |
+| Package installation fails | Check internet access, Python version, and available package builds, then rerun setup. Restricted networks may require proxy settings. |
+| PowerShell activation is blocked | Activation is not needed; run `.venv\Scripts\python.exe` directly as shown above. |
+| Package import error | Verify the `.venv` Python and rerun setup. Avoid mixing global and project packages. |
+| Windows joblib CPU-count warning | Usually harmless; joblib falls back to logical cores. Check the final verification result. |
+| `run.py` not found | Open the folder containing `run.py` and run commands there. |
+| Missing panel, models, tables, or figures | Run `verify --full` to regenerate all outputs from the included CSVs. |
+| `xdg-open` does not display a chart over Remote SSH | In VS Code Explorer, open the generated PNG or PDF directly from `outputs/figures/`. The command-line verification remains valid. |
+| Saved model cannot load | Regenerate with `verify --full` using the pinned packages. Only load trusted model files. |
+| Test fails | Read the first reported error, correct the cause, and rerun `verify --full`. |
 
-## Academic and financial limitations
+## References and license
 
-The ten chosen companies are not a random sample of the market. Nearby dated observations share overlapping forecast windows; multiple correct stock-date flags are *not* independent trades. No slippage, execution cost, borrowing fee, position constraints, trading rules, or economic returns are simulated. VIX and public returns **do not reveal actual hedge-fund positions**. This project is research/education, not financial advice.
+Related research: Breiman, *Random Forests* (2001); Jegadeesh and Titman, *Returns to Buying Winners and Selling Losers* (1993); Daniel and Moskowitz, *Momentum Crashes* (2016); Pedregosa et al., *Scikit-learn: Machine Learning in Python* (2011). Formal BibTeX entries are included in `docs/REFERENCES.bib`.
 
-**AI assistance acknowledgement:** AI tools contributed to code organization, implementation, tests, and documentation. The project author should review and understand the entire codebase, verify results, and follow the course policy for acknowledging tool use in the final submission.
+This is a historical research project, **not a trading system**. It does not reveal private institutional positions or guarantee future results. Source code is covered by [`LICENSE`](LICENSE); historical datasets remain subject to their original providers' terms.

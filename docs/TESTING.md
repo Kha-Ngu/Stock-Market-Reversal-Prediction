@@ -1,4 +1,4 @@
-# Automated testing and grading
+# Automated testing
 
 ## One command to verify EVERYTHING
 
@@ -14,7 +14,7 @@ PowerShell equivalent:
 .\.venv\Scripts\python.exe run.py verify --full
 ```
 
-This command is self-contained: it rebuilds the 22,250-row panel, executes all three experiments, regenerates every CSV and PNG/PDF research artifact, audits artifact counts and PDF/PNG signatures, checks model persistence, and executes **104 pytest cases**. Nonzero exit codes indicate a failure. The last successful line is `FULL VERIFICATION PASSED.`
+This command rebuilds the 22,250-row panel, executes all three experiments, regenerates every CSV and PNG/PDF research artifact, audits artifact counts and PDF/PNG signatures, checks model persistence, and executes **104 pytest cases**. Nonzero exit codes indicate a failure. The last successful line is `FULL VERIFICATION PASSED.`
 
 ## Test coverage
 
@@ -27,10 +27,6 @@ This command is self-contained: it rebuilds the 22,250-row panel, executes all t
 | `test_plot_smoke.py` | Smoke test of the noninteractive plotting system and invalid random-forest configuration. |
 
 All tests run automatically; do not manually run 104 commands. `python run.py verify` provides a quick repeat test if all artifacts already exist. `python -m pytest -q tests/test_data.py` is optional for targeted debugging only.
-
-## Distinguish validation from testing
-
-A passing software test suite does not imply model predictions are accurate, profitable, or generalize outside the data. Software tests verify that calculations, leakage safeguards, outputs, and code paths behave as intended. The **scientific** evaluation is in Experiment 3 and the held-out metrics. For honest scientific interpretation, report false alarms and changes in event prevalence as well as average precision.
 
 ## Expected generated deliverables
 
