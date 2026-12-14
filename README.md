@@ -376,7 +376,19 @@ To view a figure in VS Code, navigate to `outputs/figures/` in the Explorer and 
 All required input datasets are included in `data/raw/`. No external API keys, database connections, or additional dataset downloads are required to reproduce the results.
 
 
-## Experiments and results
+### Generated Results Summary
+
+The project automatically generates a concise summary of its experimental results at `outputs/reports/RESULTS_SUMMARY.md`.
+
+To regenerate this report, run:
+
+```bash
+.venv/bin/python run.py figures
+```
+
+This command reads the existing experiment results, regenerates the research figures, and updates `RESULTS_SUMMARY.md`.
+
+## Experiments 
 
 ### Experiment 1 — Supervised model comparison
 
@@ -393,17 +405,6 @@ Compare models trained on the **same observations** using three input sets: six 
 ### Experiment 3 — Overfitting and generalization
 
 Compare training, validation, and test performance and evaluate Random Forest settings with different tree complexity. Large differences between training and later-period results may indicate **overfitting**. Results by stock and test year show whether performance is concentrated in particular companies or periods.
-
-### Example: 30-trading-day results
-
-These are historical test results and can be regenerated from the included datasets.
-
-| Reversal | Classifier | Test AP | Event-rate baseline | Test F1 |
-|---|---|---:|---:|---:|
-| Upward | Logistic Regression | 0.763 | 0.553 | 0.710 |
-| Upward | Random Forest | 0.734 | 0.553 | 0.713 |
-| Downward | Logistic Regression | 0.523 | 0.390 | 0.574 |
-| Downward | Random Forest | 0.515 | 0.390 | 0.558 |
 
 Full results are in [`outputs/tables/exp1_model_metrics.csv`](outputs/tables/exp1_model_metrics.csv), [`exp2_ablation_pca.csv`](outputs/tables/exp2_ablation_pca.csv), and [`exp3_generalization_gaps.csv`](outputs/tables/exp3_generalization_gaps.csv).
 
