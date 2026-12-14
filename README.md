@@ -69,7 +69,7 @@ command -v python3.12
 
 If `python3 --version` returns `Python 3.15.2`, and `python3.12` returns `command not found`, move to **Step 3**. If `python3.12` already reports `Python 3.12.x`, **skip Step 3.** Do not use Python 3.15 to run the project.
 
-**3. Install Python 3.12 using [uv](https://docs.astral.sh/uv/getting-started/installation/). Paste the following command in terminal:
+**3. Install Python 3.12 using [uv]** (https://docs.astral.sh/uv/getting-started/installation/). Paste the following command in terminal:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
