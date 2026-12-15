@@ -2,6 +2,17 @@
 
 Experiment 1: Logistic Regression versus Random Forest.
 Experiment 2: Those same models with 6 features versus 3 PCA components.
+
+Sources: 
+1. https://scikit-learn.org/stable/modules/compose.html
+2. https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html
+3. https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html
+4. https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html
+5. https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
+6. https://scikit-learn.org/stable/modules/generated/sklearn.impute.SimpleImputer.html
+7. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html
+8. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html
+9. https://joblib.readthedocs.io/en/stable/persistence.html
 """
 
 import pandas as pd

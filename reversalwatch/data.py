@@ -2,6 +2,12 @@
 
 There are only six inputs. All six use information known on the current
 trading day; prices from later days are used only to make the answer label.
+
+Sources: 
+1. Yahoo Finance (stocks and SPY benchmark)
+2. FRED (VIX)
+3. https://pandas.pydata.org/docs/reference/api/pandas.Series.pct_change.html
+4. https://pandas.pydata.org/docs/reference/api/pandas.Series.rolling.html
 """
 from pathlib import Path
 import json

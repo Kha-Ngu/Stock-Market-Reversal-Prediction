@@ -1,8 +1,17 @@
 """Make six straightforward figures from the saved experiment CSV tables.
 
-Matplotlib examples and documentation:
-https://matplotlib.org/stable/tutorials/pyplot.html
-https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html
+Sources:
+1. https://matplotlib.org/stable/tutorials/pyplot.html
+2. https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html
+3. https://matplotlib.org/stable/gallery/subplots_axes_and_figures/subplots_demo.html
+4. https://matplotlib.org/stable/gallery/lines_bars_and_markers/bar_labels.html
+5. https://matplotlib.org/stable/gallery/subplots_axes_and_figures/subplots_adjust.html
+6. https://matplotlib.org/stable/gallery/lines_bars_and_markers/plot_precision_recall.html
+7. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.precision_recall_curve.html
+8. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html
+9. https://numpy.org/doc/stable/reference/generated/numpy.ndenumerate.html
+10. https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_csv.html
+11. https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_csv.html#pandas.DataFrame.to_csv
 """
 
 import matplotlib
