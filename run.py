@@ -1,117 +1,73 @@
-"""Command-line entry point for the ReversalWatch research project."""
-from __future__ import annotations
+"""Run ReversalWatch from the project folder; see README.md for commands."""
 import argparse
 import subprocess
 import sys
-import time
+
 import pandas as pd
+
 from reversalwatch.data import ROOT, save_panel
+from reversalwatch.models import run_experiment1, run_experiment2
+from reversalwatch.plots import make_figures
 
 
-def pipeline(which: str):
-    from reversalwatch.models import run_supervised
-    from reversalwatch.experiments import run_feature_comparison
-    from reversalwatch.plots import run_figures
-    from reversalwatch.report import render_report
-    start = time.monotonic()
-    panel_path = ROOT / 'data' / 'processed' / 'panel.csv'
-    if which in ('data', 'all'):
-        print('[data] Reconstructing the 30-day panel from raw files...', flush=True)
+def run(command):
+    """Run only the requested stage, or all stages in order."""
+    if command in ('data', 'all'):
         panel = save_panel()
-        print(f'  Rebuilt {len(panel):,} stock-day rows', flush=True)
-        if which == 'data':
-            return
-    elif not panel_path.exists():
-        raise FileNotFoundError('Processed panel missing; run `python run.py data` or `python run.py all`.')
+        print(f'[data] Built {len(panel):,} stock-day observations.')
     else:
-        panel = pd.read_csv(panel_path, parse_dates=['date'])
+        panel_path = ROOT / 'data' / 'processed' / 'panel.csv'
+        if not panel_path.exists():
+            raise FileNotFoundError('Run `python run.py data` first.')
+        panel = pd.read_csv(panel_path, parse_dates=['date', 'label_end_30'])
 
-    if which in ('exp1', 'all'):
-        print('[exp1] Logistic Regression versus Random Forest, 30 days...', flush=True)
-        run_supervised(panel)
-    if which in ('exp2', 'all'):
-        print('[exp2] Stock-only versus stock-and-market feature inputs...', flush=True)
-        run_feature_comparison(panel)
-    if which in ('figures', 'all'):
-        print('[figures] Generating six figures and the summary...', flush=True)
-        run_figures()
-        render_report()
-    print(f'Finished {which} in {(time.monotonic()-start):.1f} seconds.', flush=True)
-
-
-def run_tests():
-    command = [sys.executable, '-m', 'pytest', '-q', 'tests']
-    print('Running:', ' '.join(command), flush=True)
-    return subprocess.call(command, cwd=ROOT)
+    if command in ('exp1', 'all'):
+        print('[exp1] Logistic Regression versus Random Forest')
+        run_experiment1(panel)
+    if command in ('exp2', 'all'):
+        print('[exp2] Six original features versus three PCA components')
+        run_experiment2(panel)
+    if command in ('figures', 'all'):
+        print('[figures] Creating six PNG/PDF figures and the results summary')
+        make_figures()
 
 
-def verify_artifacts():
-    from reversalwatch.data import FEATURES, HORIZONS
+def check_outputs():
+    """Quick check of the files needed for the course submission."""
     tables = ROOT / 'outputs' / 'tables'
-    figures = ROOT / 'outputs' / 'figures'
-    errors = []
-    expected = ('exp1_model_metrics.csv', 'exp1_test_predictions.csv',
-                'exp2_feature_comparison.csv', 'FIGURE_MANIFEST.csv')
-    for name in expected:
-        path = tables / name
-        if not path.exists() or path.stat().st_size < 100:
-            errors.append(f'Missing/empty table: {path}')
-    if errors:
-        raise RuntimeError('\n'.join(errors))
-    metrics = pd.read_csv(tables / 'exp1_model_metrics.csv')
-    if len(metrics) != 12 or set(metrics.horizon) != {30}:
-        errors.append(f'Expected 12 metric rows (2 models × 2 directions × 3 splits), got {len(metrics)}')
-    if not (metrics.tp + metrics.fp + metrics.fn + metrics.tn == metrics.n).all():
-        errors.append('Confusion matrix counts do not add up to sample size')
-    exp2 = pd.read_csv(tables / 'exp2_feature_comparison.csv')
-    if len(exp2) != 24 or set(exp2.feature_set) != {'stock_only', 'stock_and_market'}:
-        errors.append('Expected 24 matched-feature comparison rows')
+    figs = ROOT / 'outputs' / 'figures'
+    assert len(pd.read_csv(tables / 'exp1_model_metrics.csv')) == 4
+    assert len(pd.read_csv(tables / 'exp2_pca_comparison.csv')) == 8
+    assert len(list((ROOT / 'artifacts' / 'models').glob('*.joblib'))) == 4
     manifest = pd.read_csv(tables / 'FIGURE_MANIFEST.csv')
-    if len(manifest) != 6:
-        errors.append(f'Expected 6 figures, got {len(manifest)}')
-    for stem in manifest.figure:
-        for ext in ('.png', '.pdf'):
-            path = figures / (str(stem) + ext)
-            if not path.exists() or path.stat().st_size < 2000:
-                errors.append(f'Missing/invalid figure: {path}')
-    saved = list((ROOT / 'artifacts' / 'models').glob('*.joblib'))
-    if len(saved) != 4:
-        errors.append(f'Expected 4 saved models, got {len(saved)}')
-    if len(FEATURES) != 10 or HORIZONS != (30,):
-        errors.append('Feature/horizon configuration is inconsistent')
-    if not (ROOT / 'outputs' / 'reports' / 'RESULTS_SUMMARY.md').exists():
-        errors.append('Results summary is missing')
-    if errors:
-        raise RuntimeError('\n'.join(errors))
-    print(f'Artifact audit PASSED: {len(metrics)} model metrics, {len(exp2)} feature-comparison '
-          f'metrics, {len(manifest)} figures ({len(manifest)*2} files), 4 saved models.', flush=True)
+    assert len(manifest) == 6
+    for stem in manifest['figure']:
+        assert (figs / (stem + '.png')).exists()
+        assert (figs / (stem + '.pdf')).exists()
+    assert (ROOT / 'outputs' / 'reports' / 'RESULTS_SUMMARY.md').exists()
+    print('Artifact audit PASSED: 4 saved models, 6 figures (PNG and PDF), 2 experiment tables.')
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description='ReversalWatch: terminal-based stock reversal classification')
-    parser.add_argument('command', choices=['all', 'data', 'exp1', 'exp2', 'figures', 'verify'],
-                        help='Rebuild data, individual experiments, figures, or everything')
-    parser.add_argument('--full', action='store_true',
-                        help='For verify: rebuild data, experiments and figures before tests')
-    args = parser.parse_args(argv)
-    try:
-        if args.command == 'verify':
-            if args.full:
-                print('FULL VERIFICATION: rebuilding dataset, both experiments and all figures...', flush=True)
-                pipeline('all')
-                verify_artifacts()
-            result = run_tests()
-            if result:
-                sys.exit(result)
-            if args.full:
-                print('FULL VERIFICATION PASSED.', flush=True)
-        else:
-            if args.full:
-                parser.error('--full is only valid for verify')
-            pipeline(args.command)
-    except Exception as exc:
-        print(f'ERROR: {type(exc).__name__}: {exc}', file=sys.stderr, flush=True)
-        sys.exit(1)
+def main():
+    parser = argparse.ArgumentParser(description='ReversalWatch undergraduate ML project')
+    parser.add_argument('command', choices=['data', 'exp1', 'exp2', 'figures', 'all', 'verify'])
+    parser.add_argument('--full', action='store_true', help='Rebuild everything before running tests')
+    args = parser.parse_args()
+    if args.command == 'verify':
+        if args.full:
+            run('all')
+            check_outputs()
+        # Test through the same Python interpreter used for setup.
+        result = subprocess.call([sys.executable, '-m', 'pytest', '-q', 'tests'], cwd=ROOT)
+        if result:
+            sys.exit(result)
+        if args.full:
+            print('FULL VERIFICATION PASSED.')
+    else:
+        if args.full:
+            parser.error('--full only works with verify')
+        run(args.command)
+
 
 if __name__ == '__main__':
     main()

@@ -1,17 +1,21 @@
-# Automated verification
+# Testing and reproduction
 
-After completing the environment setup in `README.md`, run the full verification command from the project folder:
+The project intentionally uses **ten simple pytest tests** for an undergraduate-level implementation. The tests check that the source files exist, the dataset has the expected shape, a return feature is calculated correctly, upward/downward labels work on tiny synthetic examples, the last 30 days remain unlabeled, train/test periods do not overlap, both model types can fit and predict, and the expected saved artifacts are produced.
+
+The complete verification runs the entire project before the tests:
+
+**Linux/macOS:**
 
 ```bash
 .venv/bin/python run.py verify --full
 ```
 
-In Windows PowerShell:
+**Windows PowerShell:**
 
 ```powershell
 & .\.venv\Scripts\python.exe run.py verify --full
 ```
 
-This rebuilds the stock-date dataset from original CSVs, trains Logistic Regression and Random Forest for upward and downward 30-day reversals, compares stock-only and stock-plus-market input features, creates six figures (PNG/PDF), checks saved outputs, and runs the automated tests.
+Expected final lines: `10 passed` and `FULL VERIFICATION PASSED.`
 
-Successful completion prints `FULL VERIFICATION PASSED.`. All input datasets are under `data/raw/`, and all generated results are under `outputs/` and `artifacts/`.
+All raw CSVs are included for offline reproduction. Package setup remains unchanged from the prior version. For technical examples of pytest assertions and fixtures, see the official [pytest documentation](https://docs.pytest.org/en/stable/getting-started.html).

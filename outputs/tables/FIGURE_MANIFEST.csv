@@ -1,7 +1,7 @@
-figure,caption,files
-exp1_model_comparison,Held-out average precision and observed event rates.,"exp1_model_comparison.png, exp1_model_comparison.pdf"
-exp1_precision_recall_up_30,Precision-recall curves for held-out up reversals.,"exp1_precision_recall_up_30.png, exp1_precision_recall_up_30.pdf"
-exp1_confusion_up_30,"True and false predictions at validation-selected cutoffs, up reversals.","exp1_confusion_up_30.png, exp1_confusion_up_30.pdf"
-exp1_precision_recall_down_30,Precision-recall curves for held-out down reversals.,"exp1_precision_recall_down_30.png, exp1_precision_recall_down_30.pdf"
-exp1_confusion_down_30,"True and false predictions at validation-selected cutoffs, down reversals.","exp1_confusion_down_30.png, exp1_confusion_down_30.pdf"
-exp2_feature_comparison,"Stock-only features compared with stock and market features, on matched dates.","exp2_feature_comparison.png, exp2_feature_comparison.pdf"
+figure,caption
+exp1_model_comparison,Test average precision by classifier and direction.
+exp1_precision_recall_up_30,Precision–recall curves for up reversals.
+exp1_confusion_up_30,Test confusion matrices for up reversals.
+exp1_precision_recall_down_30,Precision–recall curves for down reversals.
+exp1_confusion_down_30,Test confusion matrices for down reversals.
+exp2_pca_comparison,Test AP with 6 original features versus 3 PCA components.

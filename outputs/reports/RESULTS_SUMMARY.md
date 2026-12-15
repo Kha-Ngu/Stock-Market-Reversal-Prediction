@@ -1,39 +1,39 @@
-# ReversalWatch — Computed Results
+# ReversalWatch — Results
 
-*Automatically generated from experiment tables. Rebuild with `run.py figures` or `run.py verify --full`.*
+Automatically generated from the saved experiment results.
 
-## Study
+## Project setup
 
-- Ten technology stocks; 30-trading-day predictions after a qualifying 5% prior 20-day trend.
-- An event is an 8% or greater move against that trend within 30 sessions.
-- Training: 2018–2022; validation: 2023–2024; held-out test: 2025–2026.
-- Models: Logistic Regression and Random Forest. Both directions are evaluated separately.
+- Ten technology stocks; 2018–2024 training, 2025–2026 testing.
+- Six input features; upward and downward 30-trading-day reversal labels.
+- A reversal is an 8% opposite move after a qualifying 5% prior 20-day trend.
+- Both experiments use the same chronological split and a 0.5 cutoff.
 
-## Experiment 1 — Comparing models
+## Experiment 1 — Logistic Regression versus Random Forest
 
-| Direction | Model | Events / Test n | Average precision | Event-rate baseline | F1 | Precision | Recall | False positives |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Up | Logistic Regression | 627 / 1133 | 0.763 | 0.553 | 0.710 | 0.554 | 0.989 | 499 |
-| Up | Random Forest | 627 / 1133 | 0.734 | 0.553 | 0.713 | 0.553 | 1.000 | 506 |
-| Down | Logistic Regression | 628 / 1611 | 0.523 | 0.390 | 0.574 | 0.485 | 0.704 | 470 |
-| Down | Random Forest | 628 / 1611 | 0.515 | 0.390 | 0.558 | 0.393 | 0.963 | 934 |
+| Direction | Model | AP | Precision | Recall | F1 | False positives | Test events / n |
+|---|---|---:|---:|---:|---:|---:|---:|
+| up | Logistic Regression | 0.753 | 0.726 | 0.448 | 0.554 | 106 | 627 / 1133 |
+| up | Random Forest | 0.698 | 0.581 | 0.772 | 0.663 | 349 | 627 / 1133 |
+| down | Logistic Regression | 0.553 | 0.506 | 0.713 | 0.592 | 437 | 628 / 1611 |
+| down | Random Forest | 0.492 | 0.560 | 0.268 | 0.362 | 132 | 628 / 1611 |
 
-Average precision (AP) describes how well predictions rank actual reversals, not the percent correct. The baseline is the fraction of eligible observations that reversed. False positives are incorrect warnings.
+AP measures ranking quality, not overall prediction accuracy.
 
-## Experiment 2 — Stock versus broader market inputs
+## Experiment 2 — Original features versus PCA
 
-| Direction | Model | Stock-only AP | Stock + market AP |
-|---|---|---:|---:|
-| Up | Logistic Regression | 0.741 | 0.763 |
-| Up | Random Forest | 0.708 | 0.734 |
-| Down | Logistic Regression | 0.500 | 0.523 |
-| Down | Random Forest | 0.507 | 0.515 |
+| Direction | Model | Original 6 AP | PCA 3 AP | PCA variance retained |
+|---|---|---:|---:|---:|
+| up | Logistic Regression | 0.753 | 0.730 | 79.9% |
+| up | Random Forest | 0.698 | 0.662 | 79.9% |
+| down | Logistic Regression | 0.553 | 0.530 | 71.2% |
+| down | Random Forest | 0.492 | 0.509 | 71.2% |
 
-Stock-only uses six stock price/volume features. Stock + market uses those six plus SPY, QQQ and VIX indicators. Both use the same dated observations.
+PCA is unsupervised: retained feature variance is not the same as retaining predictive information.
+Many stock-date outcome windows overlap, so these rows are not independent trades.
+These results do not measure trading profitability.
 
-## Reproducing the results
+## Reproduce
 
-From the project folder, run `.venv/bin/python run.py verify --full` on Linux/macOS, or `& .\.venv\Scripts\python.exe run.py verify --full` in Windows PowerShell.
-
-Full metric tables: `outputs/tables/`. Figures: `outputs/figures/`.
-These historical, overlapping stock-date observations do not represent independent trades or trading profits.
+Linux/macOS: `.venv/bin/python run.py verify --full`
+Windows PowerShell: `& .\.venv\Scripts\python.exe run.py verify --full`

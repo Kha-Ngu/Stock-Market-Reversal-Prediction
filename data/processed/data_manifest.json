@@ -1,6 +1,6 @@
 {
   "rows": 22250,
-  "tickers": [
+  "stocks": [
     "NVDA",
     "AMD",
     "AVGO",
@@ -15,88 +15,12 @@
   "features": [
     "mom5",
     "mom20",
-    "mom60",
     "volume_ratio",
     "volatility20",
-    "ma_gap20",
     "spy_mom20",
-    "qqq_mom20",
-    "vix",
-    "vix_change5"
+    "vix"
   ],
-  "first_date": "2018-01-02",
-  "last_date": "2026-11-06",
-  "reversal_rule": "5 percent / prior 20 days; 8 percent opposite / future H sessions",
-  "inputs": [
-    {
-      "path": "data/raw/benchmarks/DIA.csv",
-      "sha256": "dd3bd33e10fae14f29d93de90b39b91eb149d508da7bf882808b8f736541d3cf",
-      "bytes": 164745
-    },
-    {
-      "path": "data/raw/benchmarks/QQQ.csv",
-      "sha256": "74ac8898658a63a6fcbdb42b34c014f80b0f49854c091dfc08c6624426bca24b",
-      "bytes": 166975
-    },
-    {
-      "path": "data/raw/benchmarks/SPY.csv",
-      "sha256": "56d4c6207b9b4341487c2efc65965c7d7084f26dc5947004a8904ebe25a43f5e",
-      "bytes": 167335
-    },
-    {
-      "path": "data/raw/market/VIXCLS.csv",
-      "sha256": "ecae86fbbe636a9469d4acd33de9ef55c5d3b4ce41ad47994a27513219f704a3",
-      "bytes": 36280
-    },
-    {
-      "path": "data/raw/stocks/AAPL.csv",
-      "sha256": "61878d93f7b006a9213cc82eee8513add22b660b65377078cb39db2e9f611604",
-      "bytes": 164366
-    },
-    {
-      "path": "data/raw/stocks/AMD.csv",
-      "sha256": "b68d36c635e4b54a60a0c14c2c93ae5de73dbed9047d3c4d2e2cf61fbdf90224",
-      "bytes": 161113
-    },
-    {
-      "path": "data/raw/stocks/AMZN.csv",
-      "sha256": "fe01041431f8644adeef2dc7e5a151f17659d813d6a5463e902a03f142003bc2",
-      "bytes": 164125
-    },
-    {
-      "path": "data/raw/stocks/AVGO.csv",
-      "sha256": "29b2d5ae6728981a64cdfcacf07917eab361d592c0aea6862831d047f5844b46",
-      "bytes": 159428
-    },
-    {
-      "path": "data/raw/stocks/GOOG.csv",
-      "sha256": "a306edd5e9bd135077e656f0aaaf273eb3f6371cf807e384e70f9ebf39093232",
-      "bytes": 162518
-    },
-    {
-      "path": "data/raw/stocks/INTC.csv",
-      "sha256": "9da8f33dee9fb06b91064ed22b19109e44b03a733991463213cc05764aadd563",
-      "bytes": 156437
-    },
-    {
-      "path": "data/raw/stocks/META.csv",
-      "sha256": "0495efae983b5a5b3c03b9bb464fc74dc01dceee6e9d8e328b6708a10cf5ba3e",
-      "bytes": 166694
-    },
-    {
-      "path": "data/raw/stocks/MSFT.csv",
-      "sha256": "11692d80cb92fd157d58306ce60e2940fdd29a6f89f8defd8dc61592ff3de290",
-      "bytes": 166226
-    },
-    {
-      "path": "data/raw/stocks/NVDA.csv",
-      "sha256": "9d2b5bb385f57db6ed25e9e0b6d4d321e9f3217db584d80b7c59a1ad0232d5c9",
-      "bytes": 157907
-    },
-    {
-      "path": "data/raw/stocks/TSLA.csv",
-      "sha256": "9d50e4ad0cc3a10e624486fb6aa6b883ab63b70c619af257437ca36e5f3335a7",
-      "bytes": 164745
-    }
-  ]
+  "prediction_days": 30,
+  "test_starts": "2025-01-01",
+  "event_rule": "Prior 20-day move >= 5%; opposite move >= 8% within next 30 days"
 }
